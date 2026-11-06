@@ -1,0 +1,27 @@
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+android/local.properties
+android/.gradle/
+windows/flutter/ephemeral/
+samples/generated/
+artifacts/*
+!artifacts/.gitkeep
+*.log
+.idea/
+*.iml
+dist/
+tool/__pycache__/
+
+# Machine-local configuration and credentials must not be synchronized.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+android/key.properties
+.vscode/
