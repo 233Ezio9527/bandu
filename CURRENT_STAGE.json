@@ -1,0 +1,46 @@
+{
+  "description": "Portable development handoff; historical machine-specific evidence remains on the original development computer.",
+  "snapshotDate": "2026-11-06",
+  "development": {
+    "version": "0.67.0+67",
+    "schema": 32,
+    "source": ".",
+    "status": "Transparent custom Windows frame with window controls and reserved collapsed companion panel layout implemented; Windows candidate built; user desktop acceptance pending",
+    "completeV1": false,
+    "delivered": false,
+    "published": false,
+    "candidateProvided": true,
+    "deliveryPlatforms": [
+      "windows-x64"
+    ],
+    "androidWorkEnabled": false,
+    "pageValidationOwner": "user",
+    "agentPageTestsEnabled": false,
+    "currentNativeUiExecuted": false,
+    "currentMemoryMeasured": false,
+    "currentWork": [
+      "Custom transparent Windows frame and title bar with native move/resize/minimize/maximize/close controls",
+      "Collapsed companion panel uses reserved layout space and no longer overlays chapter/font/toolbar controls",
+      "Non-UI controller/data/theme tests, static analysis and normal Windows build; user owns native and page acceptance"
+    ],
+    "remaining": [
+      "Windows compatibility and usable ordinary release acceptance",
+      "Windows foreground, launch, input latency and complete-application memory/performance acceptance",
+      "User page and real drag/drop acceptance; final Windows requirement audit"
+    ],
+    "limitations": [
+      "Physical layout, level names, series and spine images are local to each library and are not included in portable backup.",
+      "The custom maximize button does not show the Windows 11 hover Snap layout menu."
+    ],
+    "priorVerificationSummary": {
+      "note": "Recorded from the existing v067 evidence; not rerun during repository preparation. Original artifacts are not tracked in Git.",
+      "nonUiTestsPassed": 30,
+      "nonUiTestsFailed": 0,
+      "nativeNonUiAssertionsPassed": 20,
+      "staticAnalysis": "No issues found",
+      "ordinaryWindowsReleaseBuilt": true,
+      "fullRegressionExecuted": false
+    },
+    "handoff": "docs/DEVELOPMENT_HANDOFF.md"
+  }
+}

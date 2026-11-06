@@ -25,3 +25,7 @@ tool/__pycache__/
 *.keystore
 android/key.properties
 .vscode/
+
+# User transfers these two large assets by USB; see docs/USB_ASSETS.md.
+/assets/fonts/BanduReportSC-Regular.ttf
+/third_party/pdfrx/assets/pdfium.wasm

@@ -1,0 +1,39 @@
+name: bandu_reader
+description: Bounded-memory reading and source-selection prototype for Windows and Android.
+publish_to: none
+version: 0.67.0+67
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  characters: ^1.4.0
+  drift: ^2.32.0
+  sqlite3: ^3.1.0
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  file_picker: ^10.3.10
+  pdfrx:
+    path: third_party/pdfrx
+  pdfrx_engine:
+    path: third_party/pdfrx_engine
+  archive: 4.5.2
+  crypto: 3.0.7
+  cryptography: 2.9.0
+  xml: 7.0.1
+  flutter_markdown_plus: 1.0.12
+  enough_convert: 1.7.1
+  pdf: 3.13.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/BanduReportSC-Regular.ttf
+    - assets/fonts/OFL-NotoSansSC.txt
+    - assets/fonts/REPORT-FONT.json

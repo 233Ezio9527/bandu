@@ -1,0 +1,18 @@
+{
+  "syntheticOnly": true,
+  "generator": "pypdf 6.16.2",
+  "files": {
+    "password-required.pdf": {
+      "sha256": "ea69f5bf1f7abbb547ff02765bda14de315c65ff1d5c6832203cd803418d5437",
+      "bytes": 1222,
+      "pages": 1,
+      "requiresPassword": true
+    },
+    "zero-pages.pdf": {
+      "sha256": "c1770c29539e4267a02e8d2257ff36d606f3e72701f923c90ef73fb2b6058b9d",
+      "bytes": 311,
+      "pages": 0,
+      "requiresPassword": false
+    }
+  }
+}

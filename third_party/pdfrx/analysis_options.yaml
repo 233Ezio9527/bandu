@@ -1,0 +1,6 @@
+include: package:flutter_lints/flutter.yaml
+
+# Preserve the upstream source style while maintaining a small functional patch.
+linter:
+  rules:
+    curly_braces_in_flow_control_structures: false

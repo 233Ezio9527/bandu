@@ -1,0 +1,48 @@
+{
+  "status": "validated-0.56",
+  "version": 1,
+  "schema": 30,
+  "metadataOnlyGeneratedDiscovery": true,
+  "snapshotSignatureIsNotPayloadHash": true,
+  "markerSignatureColumn": "preview_sha256",
+  "connectionBinding": "GeneratedCleanup instance identity plus one ReaderStore native connection",
+  "changeDetection": [
+    "total_changes() for local DML",
+    "PRAGMA data_version for commits by other connections",
+    "PRAGMA schema_version for DDL"
+  ],
+  "revisionRead": "One SELECT through SQLite table-valued PRAGMAs",
+  "staleSnapshotPolicy": "No long preview transaction; recheck before and after each metadata batch and at completion, then inside the commit transaction; unrelated writes conservatively require a new preview",
+  "previewHoldsWriterLock": false,
+  "generatedBodyReadsDuringPreview": 0,
+  "byteCounting": "octet_length(column), not length of the decoded text and not a raw body hash",
+  "referenceMetadataBatchRows": 4,
+  "referenceMetadataMaxBytesPerRow": 1024000,
+  "referenceMetadataMaxJsonDepth": 32,
+  "maxSelectedResultsPerOperation": 200,
+  "preserved": [
+    "Original user ideas and revisions",
+    "Explicitly saved original or AI excerpts",
+    "Manual summary edits and drafts",
+    "Branch and source identities",
+    "Usage history"
+  ],
+  "scopeRules": "Saved excerpts continue using existing source, spoiler and filter checks. Removing full AI output does not erase user excerpts. Unavailable original sources are never silently replaced by a newer version.",
+  "sources": [
+    "https://www.sqlite.org/lang_corefunc.html#octet_length",
+    "https://www.sqlite.org/lang_corefunc.html#total_changes",
+    "https://www.sqlite.org/pragma.html#pragma_data_version",
+    "https://www.sqlite.org/pragma.html#pragma_schema_version"
+  ],
+  "destructiveCommitImplemented": true,
+  "commitAtomicity": "One write transaction; cancellation or an outdated review rolls back payloads, derived caches, dependency states and removal markers together",
+  "cacheInvalidation": "Immutable typed IDs broadcast only after successful commit; no event on rollback; controllers drop removed cached bodies and do not regenerate",
+  "generatedCleanupUiImplemented": true,
+  "oldSourceCleanupImplemented": true,
+  "selectiveBackupRestoreImplemented": false,
+  "currentEvidence": "1301 final full tests passed (22m13s), 513 Dart files zero diagnostics; 17 source-guard and 97 legacy/malformed-backup retests are overlapping coverage. Final Windows native r6 passed with independent archive/database audit and eight screenshots; Release 20M-unit/1000-result workload independently verified. OS private commit peak 250.3125 MiB exceeds the 250 MiB soft target; physical Android remains deferred.",
+  "fileDeletionRaceProtection": "Hash and bounded ownership/alias scan outside the write lock; recheck local DML, external data-version and schema-version inside a short write transaction before unlinking; changes retain deletion intent",
+  "backupOmission": "Only independently validated, ready, noncurrent removed_sources identities may omit the original file; derive exact archive entry count from validated database markers; extra removed-source files and ordinary missing files remain errors",
+  "userLibraryAccessed": false,
+  "realApiRequests": 0
+}

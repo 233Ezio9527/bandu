@@ -1,0 +1,87 @@
+{
+  "status": "validated-for-0.46-optional-key-password-backups",
+  "scope": "Optional password protection for complete backups. API credentials are explicitly opt-in and require a password; selective restore remains pending.",
+  "platforms": [
+    "Windows x64",
+    "Android ARM64"
+  ],
+  "dependency": {
+    "name": "cryptography",
+    "version": "2.9.0",
+    "archiveSha256": "3eda3029d34ec9095a27a198ac9785630fe525c0eb6a49f3d575272f8e792ef0",
+    "license": "Apache-2.0",
+    "nativePluginRequired": false
+  },
+  "format": {
+    "magic": "BANDUE1\\n",
+    "headerMaxBytes": 4096,
+    "cipher": "AES-256-GCM",
+    "kdf": "PBKDF2-HMAC-SHA256",
+    "iterations": 600000,
+    "keyBits": 256,
+    "saltBytes": 16,
+    "noncePrefixBytes": 8,
+    "chunkBytes": 65536,
+    "nonce": "8 random bytes + little-endian uint32 frame index",
+    "aad": "exact magic, length and JSON header bytes + uint32 frame index + uint32 plaintext length",
+    "tagBytes": 16,
+    "terminalFrame": "mandatory authenticated zero-length frame",
+    "lengthCheck": "exact envelope length before KDF, terminal tag and EOF after chunk verification"
+  },
+  "limits": [
+    "No entire-backup byte array",
+    "Plaintext chunks are written only after authentication",
+    "Exclusive destination creation; failed owned partial output removed",
+    "Input stat checked before and after operation",
+    "Legacy BANDU01 backups keep existing SHA256/database inspection",
+    "KDF metadata is fixed, not an untrusted workload multiplier",
+    "Passwords never logged or written to preferences; Dart garbage collection does not guarantee erasure of all string or key copies",
+    "No claim of FIPS certification or third-party security audit"
+  ],
+  "alternatives": [
+    {
+      "name": "whole-file AEAD",
+      "rejected": "Unbounded memory for large libraries"
+    },
+    {
+      "name": "custom AES or ZIP password",
+      "rejected": "Do not implement cryptographic primitives or depend on ambiguous ZIP encryption variants"
+    },
+    {
+      "name": "native-platform-only cipher",
+      "rejected": "Would require separate cross-platform wire behavior before establishing a common format"
+    }
+  ],
+  "verification": [
+    "47 backup and compatibility tests passed",
+    "412 static files, zero diagnostics",
+    "Native Windows DPAPI round trip and independent Python two-layer decryption with database binding",
+    "19-stage complete-app Release workload, two key-inclusive backups and cancelled restores; 148.99 MiB OS peak private commit",
+    "Normal packages and Android build tracked separately in stage-v046-delivered.json"
+  ],
+  "sources": [
+    "https://pub.dev/packages/cryptography/versions/2.9.0",
+    "https://pub.dev/documentation/cryptography/latest/cryptography/SecretBox-class.html",
+    "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+    "https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html"
+  ],
+  "credentials": {
+    "defaultIncluded": false,
+    "passwordRequired": true,
+    "innerArchiveVersion": 2,
+    "noKeyInnerArchiveVersion": 1,
+    "magic": "BANDUK1\\n",
+    "cipher": "AES-256-GCM",
+    "iterations": 600000,
+    "kdf": "PBKDF2-HMAC-SHA256",
+    "saltBytes": 16,
+    "nonceBytes": 12,
+    "maxPlainBytes": 2097152,
+    "maxProfiles": 1000,
+    "aad": "Exact magic, header length and JSON header, including SHA-256 of the portable SQLite database entry before path rewriting",
+    "plaintextPersistence": "No plaintext credential file, SQLite row or log; bounded in-memory map and capsule plaintext only",
+    "restoration": "Authenticate and validate all contents first. Confirmed activation installs only into the unique prepared library OS vault, then publishes a monotonic activation marker. Cancellation and failed activation leave the old library and vault unchanged.",
+    "identifierRules": "1-128 ASCII alphanumeric, underscore or hyphen; case-insensitive collisions and Windows reserved base names rejected",
+    "limits": "Dart does not guarantee erasure of immutable string copies. No external security audit or binary downgrade guarantee. Zero stored keys still requires an authenticated capsule."
+  }
+}

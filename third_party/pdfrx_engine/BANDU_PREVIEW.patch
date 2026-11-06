@@ -1,0 +1,194 @@
+--- upstream/lib/pdfrx_engine.dart
++++ bandu/lib/pdfrx_engine.dart
+@@ -18,6 +18,7 @@
+ export 'src/pdf_point.dart';
+ export 'src/pdf_rect.dart';
+ export 'src/pdf_text.dart';
++export 'src/pdf_text_formatter.dart';
+ export 'src/pdfrx.dart';
+ export 'src/pdfrx_dart.dart';
+ export 'src/pdfrx_entry_functions.dart';
+--- upstream/lib/src/pdf_page.dart
++++ bandu/lib/src/pdf_page.dart
+@@ -90,6 +90,13 @@
+   /// If the page is not loaded yet (progressive loading case only), this function returns null.
+   Future<PdfPageRawText?> loadText();
+ 
++  /// Load at most [maxUnits] UTF-16 units plus [contextUnits] for canonical
++  /// layout and literal-filter lookahead. Each limit is at most 32768; their
++  /// sum bounds all text, rectangle and index work independently of page size.
++  /// Implementations must not fall back to the unbounded [loadText] operation.
++  Future<PdfPageTextPreview?> loadTextPreview({int maxUnits = 32768, int contextUnits = 0}) =>
++      Future.error(UnsupportedError('Bounded PDF text preview is unavailable'));
++
+   /// Load links.
+   ///
+   /// Results may be cached for this page instance. Reload the page after modifying its annotations.
+--- upstream/lib/src/pdf_page_proxies.dart
++++ bandu/lib/src/pdf_page_proxies.dart
+@@ -76,6 +76,10 @@
+ 
+   @override
+   Future<PdfPageRawText?> loadText() => basePage.loadText();
++
++  @override
++  Future<PdfPageTextPreview?> loadTextPreview({int maxUnits = 32768, int contextUnits = 0}) =>
++      basePage.loadTextPreview(maxUnits: maxUnits, contextUnits: contextUnits);
+ 
+   @override
+   Future<PdfImage?> render({
+@@ -177,6 +181,10 @@
+   Future<PdfPageRawText?> loadText() => basePage.loadText();
+ 
+   @override
++  Future<PdfPageTextPreview?> loadTextPreview({int maxUnits = 32768, int contextUnits = 0}) =>
++      basePage.loadTextPreview(maxUnits: maxUnits, contextUnits: contextUnits);
++
++  @override
+   Future<List<PdfLink>> loadLinks({bool compact = false, bool enableAutoLinkDetection = true}) =>
+       basePage.loadLinks(compact: compact, enableAutoLinkDetection: enableAutoLinkDetection);
+ }
+--- upstream/lib/src/pdf_text.dart
++++ bandu/lib/src/pdf_text.dart
+@@ -25,6 +25,20 @@
+ 
+   @override
+   int get hashCode => fullText.hashCode ^ charRects.hashCode;
++}
++
++/// A bounded prefix for pre-import review. The limit applies to UTF-16 units
++/// and character rectangles, while totalCharacters is metadata from PDFium.
++/// Optional layout context is bounded separately; it does not enlarge the
++/// visible import preview. Character indices are PDFium indices, not UTF-16.
++class PdfPageTextPreview {
++  const PdfPageTextPreview(this.raw, this.totalCharacters, this.truncated, this.sourceCharacterIndices);
++  final PdfPageRawText raw;
++  final int totalCharacters;
++  final bool truncated;
++  /// One native character index per UTF-16 unit, including repeated indices
++  /// when PDFium returns an astral code point as one source character.
++  final List<int> sourceCharacterIndices;
+ }
+ 
+ /// Handles text extraction from PDF page.
+--- upstream/lib/src/pdf_text_formatter.dart
++++ bandu/lib/src/pdf_text_formatter.dart
+@@ -43,9 +43,13 @@
+   /// To access the raw text, use [PdfPage.loadText].
+   ///
+   /// This implementation is shared among multiple [PdfPage] and [PdfPage] proxy implementations.
+-  static Future<PdfPageText> loadStructuredText(PdfPage page, {required int? pageNumberOverride}) async {
++  static Future<PdfPageText> loadStructuredText(
++    PdfPage page, {
++    required int? pageNumberOverride,
++    PdfPageRawText? rawTextOverride,
++  }) async {
+     pageNumberOverride ??= page.pageNumber;
+-    final raw = await _loadFormattedText(page);
++    final raw = await _loadFormattedText(page, rawTextOverride: rawTextOverride);
+     if (raw == null) {
+       return PdfPageText(pageNumber: pageNumberOverride, fullText: '', charRects: [], fragments: []);
+     }
+@@ -272,8 +276,8 @@
+     return text;
+   }
+ 
+-  static Future<PdfPageRawText?> _loadFormattedText(PdfPage page) async {
+-    final input = await page.loadText();
++  static Future<PdfPageRawText?> _loadFormattedText(PdfPage page, {PdfPageRawText? rawTextOverride}) async {
++    final input = rawTextOverride ?? await page.loadText();
+     if (input == null) {
+       return null;
+     }
+--- upstream/lib/src/native/pdfrx_pdfium.dart
++++ bandu/lib/src/native/pdfrx_pdfium.dart
+@@ -1885,6 +1885,79 @@
+   }
+ 
+   @override
++  Future<PdfPageTextPreview?> loadTextPreview({int maxUnits = 32768, int contextUnits = 0}) async {
++    if (maxUnits < 1 || maxUnits > 32768) {
++      throw ArgumentError.value(maxUnits, 'maxUnits', 'Must be within 1..32768');
++    }
++    if (contextUnits < 0 || contextUnits > 32768) {
++      throw ArgumentError.value(contextUnits, 'contextUnits', 'Must be within 0..32768');
++    }
++    if (document.isDisposed || !isLoaded) return null;
++    return await BackgroundWorker.computeWithArena(
++      (arena, params) {
++        final doubleSize = sizeOf<Double>();
++        final rectBuffer = arena<Double>(4);
++        final doc = pdfium_bindings.FPDF_DOCUMENT.fromAddress(params.docHandle);
++        final page = pdfium.FPDF_LoadPage(doc, params.pageNumber - 1);
++        if (page == nullptr) throw const FormatException('PDF preview page failed to load');
++        pdfium_bindings.FPDF_TEXTPAGE textPage = nullptr;
++        try {
++          textPage = pdfium.FPDFText_LoadPage(page);
++          if (textPage == nullptr) throw const FormatException('PDF preview text failed to load');
++          final count = pdfium.FPDFText_CountChars(textPage);
++          if (count < 0) throw const FormatException('PDF preview character count is invalid');
++          final text = StringBuffer();
++          final rectangles = <PdfRect>[];
++          final indices = <int>[];
++          var consumed = 0;
++          while (consumed < count && text.length < params.maxUnits) {
++            final rune = pdfium.FPDFText_GetUnicode(textPage, consumed);
++            final units = rune > 0xffff ? 2 : 1;
++            if (text.length + units > params.maxUnits) break;
++            text.writeCharCode(rune);
++            pdfium.FPDFText_GetCharBox(
++              textPage,
++              consumed,
++              rectBuffer,
++              rectBuffer.offset(doubleSize * 2),
++              rectBuffer.offset(doubleSize * 3),
++              rectBuffer.offset(doubleSize),
++            );
++            final rect = _rectFromLTRBBuffer(rectBuffer, params.bbLeft, params.bbBottom);
++            for (var i = 0; i < units; i++) {
++              rectangles.add(rect);
++              indices.add(consumed);
++            }
++            consumed++;
++          }
++          var value = text.toString();
++          if (value.isNotEmpty &&
++              value.codeUnitAt(value.length - 1) >= 0xd800 &&
++              value.codeUnitAt(value.length - 1) <= 0xdbff) {
++            value = value.substring(0, value.length - 1);
++            rectangles.removeLast();
++            indices.removeLast();
++          }
++          return PdfPageTextPreview(
++            PdfPageRawText(value, rectangles), count,
++            consumed < count || value.length != text.length, List.unmodifiable(indices),
++          );
++        } finally {
++          if (textPage != nullptr) pdfium.FPDFText_ClosePage(textPage);
++          pdfium.FPDF_ClosePage(page);
++        }
++      },
++      (
++        docHandle: document.document.address,
++        pageNumber: pageNumber,
++        bbLeft: bbLeft,
++        bbBottom: bbBottom,
++        maxUnits: maxUnits + contextUnits,
++      ),
++    );
++  }
++
++  @override
+   Future<List<PdfLink>> loadLinksUncached(bool enableAutoLinkDetection) async {
+     if (document.isDisposed || !isLoaded) return [];
+     final links = await _loadAnnotLinks();
+--- upstream/pubspec.yaml
++++ bandu/pubspec.yaml
+@@ -7,7 +7,6 @@
+ 
+ environment:
+   sdk: ^3.13.0
+-resolution: workspace
+ 
+ dependencies:
+   pdfium_dart: ^0.3.1

@@ -1,0 +1,27 @@
+// Optional development-network fallback. HTTPS validation stays enabled.
+// Loaded only in this project's dedicated GRADLE_USER_HOME.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2'
+def replaceCentral = { repositories ->
+    repositories.configureEach { repository ->
+        if (repository instanceof MavenArtifactRepository &&
+            repository.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+            repository.setUrl(centralMirror)
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { name = 'MavenCentralGoogleMirror'; url = uri(centralMirror) }
+        google()
+        gradlePluginPortal()
+    }
+    replaceCentral(settings.pluginManagement.repositories)
+    replaceCentral(settings.dependencyResolutionManagement.repositories)
+}
+gradle.beforeProject { project ->
+    replaceCentral(project.repositories)
+    replaceCentral(project.buildscript.repositories)
+}

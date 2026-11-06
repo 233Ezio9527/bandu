@@ -1,0 +1,56 @@
+{
+  "version": "0.57.0+57",
+  "status": "implementation and regression; not delivered",
+  "base": "Frozen delivered 0.56, schema 30",
+  "schema": 31,
+  "unitOfSelection": "A logical book and its complete immutable source-version chain",
+  "defaults": {
+    "selection": "skip",
+    "ambiguousSameTitleOrNumericIdentity": "Never infer sameness; explicit copy or explicit replacement target",
+    "importCredentials": false,
+    "resumeAi": false,
+    "unselectedLocalData": "Preserved"
+  },
+  "review": [
+    "Inspected archive is isolated and migrated using trusted application code only",
+    "Raw archive SHA256 identifies historical import provenance; a separate mutable-directory seal binds the actual extracted inputs",
+    "Codec-specific SQL, embedded JSON and string-key references drive dependency discovery and identity rewriting",
+    "Cross-book dependencies require explicit whole-family selection; never import an unselected book silently",
+    "Replacement requires one explicit unique local target and refuses surviving outside references, including historical snapshots",
+    "Local content revision includes every persisted value, SQL schema and managed original/cover/credential ciphertext bytes",
+    "Any changed review input requires a fresh dependency preview"
+  ],
+  "staging": [
+    "VACUUM local library to an independent snapshot; never merge rows into the active library",
+    "Allocate separate integer, profile, reading-session and codec-specific embedded identities; preserve source coordinates and arbitrary user text",
+    "Preserve missing-source and removed-generated markers, manual edits, drafts, historical branches and version parentage",
+    "Stream managed originals and covers; removed old sources remain absent even if another matching physical file exists",
+    "Preserve local OS-encrypted credentials while namespacing imported profiles without binding imported keys",
+    "Discard deletion queues and derived indexes; rebuild indexes lazily in bounded batches",
+    "Restore running work paused/interrupted without calling AI",
+    "Validate database integrity, foreign keys, semantic source chains, embedded contexts, removal markers and usage associations before activation"
+  ],
+  "historicalUsage": [
+    "Historical calls and attempts are immutable events, not new API requests",
+    "Canonical attempts count once globally; explicit copied owners retain independently ordered history associations",
+    "Archive and source-call provenance plus invariant payload verification prove reuse; conflicting history blocks restoration",
+    "Owner history positions and report cutoffs map independently of canonical attempt IDs",
+    "Deleting or replacing one owner retains canonical history while another copied owner still references it"
+  ],
+  "activation": [
+    "Seal the exact completed snapshot, managed files, metadata and executable SQL schema",
+    "Recheck local revision under a SQLite writer lock",
+    "Coordinate activation markers across instances and reject an intervening active-library switch",
+    "Publish only an atomic append-only activation marker; retain the prior library",
+    "Reject symbolic links and directory junctions at every managed ancestor before opening or creating files"
+  ],
+  "verificationStillRequired": [
+    "Complete targeted and full regressions on final source",
+    "Real Windows native UI and database/file audits, screenshot inspection",
+    "Complete-application bounded-memory workload",
+    "Ordinary Windows Release and same-certificate Android ARM64 Release packages",
+    "Exact-source and binary preservation",
+    "Final first-version requirements audit and repair of newly identified material gaps"
+  ],
+  "physicalAndroid": "Deferred by prior user agreement; no new device-testing claim"
+}

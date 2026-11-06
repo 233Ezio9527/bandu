@@ -1,0 +1,46 @@
+{
+  "status": "validated-for-0.47-same-book-summary-discussion-and-final-Release-workload",
+  "schema": 26,
+  "storage": "Summary discussion rows retain kind=summary and parent_id; old records remain append-only",
+  "apiTasks": {
+    "initialSummary": "ideaSummary",
+    "summaryFollowUpAndItsRegeneration": "ideaDiscussion"
+  },
+  "context": [
+    "Selected summary branch only; sibling responses excluded",
+    "Original note snapshots retained across later editing and recycle-bin changes",
+    "Saved manual edit ID, source run, body and creation time copied into the request snapshot, labelled as subjective editing",
+    "Regeneration retains the chosen branch and original edit version; it uses current permitted task settings"
+  ],
+  "limits": {
+    "notes": 20,
+    "rawAndHistoryContextUtf16Units": 24000,
+    "retainedRecentMessages": 12,
+    "ancestorMetadataAudit": 256,
+    "questionUtf16Units": 2000,
+    "restorableDraftUtf16Units": 64000
+  },
+  "guards": [
+    "All ancestors checked even when older messages are omitted",
+    "Strictness and filter versions including removal of all filters",
+    "Exact original text and current reading permission for quoted AI provenance",
+    "Selected parent/manual record still present and unchanged before dispatch",
+    "Immediate selected response cannot be silently omitted when it does not fit"
+  ],
+  "drafts": "Versioned JSON in existing per-book summary draft key; legacy plain text remains readable. Selected parent and manual edit are retained, including missing identities until explicit reselection. Serialized writes avoid overwriting before restore completes.",
+  "exports": "Markdown labels the actual manual input; JSON and full backup retain exact snapshots. Single-summary PDF also includes actual retained parent context and subjective manual input; no PDF-export memory claim.",
+  "checks": {
+    "frozenFullBeforeFinalSmallFixes": 955,
+    "postDraftFixTargeted": 59,
+    "postRoutingFixTargeted": 38,
+    "staticFiles": 418,
+    "nativeSourceUnits": 20000000,
+    "nativePdfPages": 1,
+    "realApiRequests": 0,
+    "releasePrivateCommitPeakMiB": 152.19921875,
+    "releasePhases": 20,
+    "runtimeFiles": 222,
+    "sealedFiles": 242
+  },
+  "pendingV1": "Default folding and deliberate spoiler reveal of old idea history after reading-scope tightening is the next stage; send-time checks do not by themselves protect history display."
+}

@@ -1,0 +1,8 @@
+{
+  "syntheticOnly": true,
+  "password": "仅供合成测试的口令1234",
+  "plaintextBytes": 102008,
+  "plaintextSha256": "7bbfa2a9aefce31ddb5e0031e9907d36cfdf8f107baf60983afd9b9931e1a52a",
+  "createdBy": "Python cryptography AESGCM and hashlib.pbkdf2_hmac; deterministic salt and nonce only for this test fixture",
+  "frames": 3
+}

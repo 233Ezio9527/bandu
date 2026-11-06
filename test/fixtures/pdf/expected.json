@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "pages": 8,
+  "scannedPage": 5,
+  "mixedPage": 6,
+  "supplementaryText": "START A💡B😀C𝄞D END",
+  "supplementaryUtf16Units": 20,
+  "textByPage": [
+    "PDF text layer - page 1\nLARGE HEADING\nSmall printed note with a different type size.\n林舟在旧书里发现了一张地图。小狐狸仍在窗边等候。\nVisible passage 01: a friend waits beside the stone bridge.\nVisible passage 02: a friend waits beside the stone bridge.\nVisible passage 03: a friend waits beside the stone bridge.\nVisible passage 04: a friend waits beside the stone bridge.\nVisible passage 05: a friend waits beside the stone bridge.\nVisible passage 06: a friend waits beside the stone bridge.\nVisible passage 07: a friend waits beside the stone bridge.\nVisible passage 08: a friend waits beside the stone bridge.\nVisible passage 09: a friend waits beside the stone bridge.\nVisible passage 10: a friend waits beside the stone bridge.\nVisible passage 11: a friend waits beside the stone bridge.\nVisible passage 12: a friend waits beside the stone bridge.\nPAGE_ONE_END\n",
+    "Unread continuation - page 2\nUNREAD_SECRET_SILVER_FOX_314159\nThis marker is for strict-scope tests, not an external fact.\n",
+    "Two columns - page 3\nLEFT 1: bridge, rain and map.\nLEFT 2: bridge, rain and map.\nLEFT 3: bridge, rain and map.\nLEFT 4: bridge, rain and map.\nLEFT 5: bridge, rain and map.\nLEFT 6: bridge, rain and map.\nLEFT 7: bridge, rain and map.\nLEFT 8: bridge, rain and map.\nRIGHT 1: forest, fox and stars.\nRIGHT 2: forest, fox and stars.\nRIGHT 3: forest, fox and stars.\nRIGHT 4: forest, fox and stars.\nRIGHT 5: forest, fox and stars.\nRIGHT 6: forest, fox and stars.\nRIGHT 7: forest, fox and stars.\nRIGHT 8: forest, fox and stars.\n",
+    "Rotated page 4 - selection geometry\nROTATION_MARKER_90\n",
+    "",
+    "Mixed page 6: this line has a text layer.\nMIXED_VECTOR_TEXT_ONLY\n",
+    "Tall page 7 - TOP_VISIBLE\nLong page segment 01\nLong page segment 02\nLong page segment 03\nLong page segment 04\nLong page segment 05\nLong page segment 06\nLong page segment 07\nLong page segment 08\nLong page segment 09\nLong page segment 10\nLong page segment 11\nLong page segment 12\nLong page segment 13\nLong page segment 14\nTALL_BOTTOM_UNREAD_SECRET\n",
+    "Supplementary Unicode - page 8\nSTART A💡B😀C𝄞D END\nAFTER_SUPPLEMENTARY_MARKER\n"
+  ],
+  "sha256": "1e046d3a34f1d208c2ce76e1c1f394e604aee9a8c2f411ddb624dd5bf69f0cfe",
+  "fonts": "Embedded subsets of locally installed SimHei/Segoe UI Symbol; no external font dependency in PDF",
+  "authoring": "ReportLab; independent pypdf extraction and Poppler rendering required"
+}
