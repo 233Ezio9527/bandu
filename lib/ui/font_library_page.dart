@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/library_files.dart';
 import '../data/reader_store.dart';
 
@@ -68,7 +70,7 @@ class _FontLibraryPageState extends State<FontLibraryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('字体库管理')),
     body: Column(
       children: [

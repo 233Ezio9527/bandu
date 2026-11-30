@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/reader_store.dart';
+import '../graph/relationship_graph.dart';
+import 'relationship_graph_panel.dart';
 import '../data/shelf_layout.dart';
 import '../data/shelf_repository.dart';
 import 'cover_image.dart';
+import 'book_binding.dart';
 import 'window_appearance.dart';
 
 /// A book is only opened when the reader explicitly chooses the reading action.
@@ -19,6 +22,7 @@ Future<bool> showBookDetailDialog(
   String? shelfName,
   String? seriesName,
   BookPose? pose,
+  RelationshipGraphController Function(BookEntry book)? relationshipGraph,
 }) async {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return await showDialog<bool>(
@@ -34,6 +38,7 @@ Future<bool> showBookDetailDialog(
             shelfName: shelfName,
             seriesName: seriesName,
             pose: pose,
+            relationshipGraph: relationshipGraph,
           ),
         ),
       ) ??
@@ -47,12 +52,14 @@ class _BookDetailDialog extends StatefulWidget {
     this.shelfName,
     this.seriesName,
     this.pose,
+    this.relationshipGraph,
   });
 
   final ShelfRepository repository;
   final ShelfBook book;
   final String? shelfName, seriesName;
   final BookPose? pose;
+  final RelationshipGraphController Function(BookEntry book)? relationshipGraph;
 
   @override
   State<_BookDetailDialog> createState() => _BookDetailDialogState();
@@ -191,24 +198,17 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
     final appearance = WindowAppearance.of(context);
-    final paper = appearance.background(
-      dark ? const Color(0xff292b25) : const Color(0xfffaf7ee),
-    );
-    final ink = appearance.foreground(
-      dark ? const Color(0xffeee9dc) : const Color(0xff36392e),
-    );
-    final muted = appearance.foreground(
-      dark ? const Color(0xffb8b9a9) : const Color(0xff777b68),
-    );
-    final line = appearance.background(
-      dark ? const Color(0xff484c3e) : const Color(0xffe2dfd0),
-    );
-    final accent = appearance.background(
-      dark ? const Color(0xffb2c69d) : const Color(0xff526744),
-    );
+    final paper = colors.surface;
+    final ink = colors.onSurface, muted = colors.onSurfaceVariant;
+    final line = colors.outlineVariant, accent = colors.primary;
     final compact = MediaQuery.sizeOf(context).width < 560;
+    final showGraph =
+        widget.relationshipGraph != null &&
+        widget.book.contentType == 'novel' &&
+        widget.book.book.state == 'ready' &&
+        (widget.book.book.kind == 'text' || widget.book.book.kind == 'pdf');
     return Dialog(
       insetPadding: EdgeInsets.symmetric(
         horizontal: compact ? 16 : 28,
@@ -216,15 +216,15 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
       ),
       backgroundColor: paper,
       surfaceTintColor: Colors.transparent,
-      elevation: 24,
+      elevation: 10,
       shadowColor: appearance.background(Colors.black.withValues(alpha: .3)),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: line),
       ),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
+        constraints: const BoxConstraints(maxWidth: 736),
         child: Stack(
           children: [
             Padding(
@@ -283,6 +283,15 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
                             ],
                           ),
                         ],
+                        if (showGraph) ...[
+                          const SizedBox(height: 22),
+                          Divider(height: 1, color: line),
+                          const SizedBox(height: 16),
+                          RelationshipGraphPanel(
+                            book: widget.book.book,
+                            create: widget.relationshipGraph!,
+                          ),
+                        ],
                       ],
                     );
                   },
@@ -323,13 +332,13 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
               widget.book.book.title,
               style: TextStyle(
                 color: ink,
-                fontFamily: 'serif',
+                fontFamily: 'SimSun',
                 fontFamilyFallback: const [
                   'Songti SC',
                   'SimSun',
                   'Noto Serif CJK SC',
                 ],
-                fontSize: 28,
+                fontSize: 30,
                 height: 1.4,
                 letterSpacing: 1.5,
               ),
@@ -431,35 +440,11 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
                                 widget.book.book.state != 'ready'
                             ? null
                             : () => Navigator.pop(context, true),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: WindowAppearance.of(context)
-                              .background(const Color(0xff536847)),
-                          foregroundColor: WindowAppearance.of(context)
-                              .foreground(const Color(0xfffffbed)),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                        ),
                         icon: const Icon(Icons.menu_book_outlined, size: 17),
                         label: Text(started ? '继续阅读' : '开始阅读'),
                       ),
                       OutlinedButton(
                         onPressed: () => Navigator.pop(context, false),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: ink,
-                          side: BorderSide(color: line),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 17,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                        ),
                         child: const Text('放回书架'),
                       ),
                     ],
@@ -474,14 +459,6 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
   }
 
   Widget _frontCover(double width) {
-    const covers = [
-      Color(0xff526149),
-      Color(0xff6b4e3d),
-      Color(0xff4e6471),
-      Color(0xff784d47),
-      Color(0xff756744),
-    ];
-    final base = covers[widget.book.book.id.abs() % covers.length];
     final height = width * 1.43;
     return ExcludeSemantics(
       child: SizedBox(
@@ -515,95 +492,20 @@ class _BookDetailDialogState extends State<_BookDetailDialog> {
                   ),
                 ),
               ),
-              Container(
+              SizedBox(
                 width: width,
                 height: height,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: base,
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(7),
-                    left: Radius.circular(2),
-                  ),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (_cover != null)
-                      RawImage(
-                        image: _cover,
-                        fit: BoxFit.cover,
-                        filterQuality: FilterQuality.medium,
-                      )
-                    else
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          width * .17,
-                          width * .16,
-                          width * .13,
-                          width * .13,
+                child: BoundBookCover(
+                  id: widget.book.book.id,
+                  title: widget.book.book.title,
+                  author: widget.book.author,
+                  artwork: _cover == null
+                      ? null
+                      : RawImage(
+                          image: _cover,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.medium,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 1,
-                              color: const Color(0xffdacfae),
-                            ),
-                            const SizedBox(height: 18),
-                            Expanded(
-                              child: Text(
-                                widget.book.book.title,
-                                maxLines: 5,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'serif',
-                                  fontFamilyFallback: const [
-                                    'Songti SC',
-                                    'SimSun',
-                                    'Noto Serif CJK SC',
-                                  ],
-                                  fontSize: width * .14,
-                                  height: 1.5,
-                                  letterSpacing: 3,
-                                  color: WindowAppearance.of(context)
-                                      .foreground(const Color(0xfff3e9ce)),
-                                ),
-                              ),
-                            ),
-                            if (widget.book.author.trim().isNotEmpty)
-                              Text(
-                                widget.book.author,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: WindowAppearance.of(context)
-                                      .foreground(const Color(0xffe4dbc3)),
-                                  fontSize: 10,
-                                  letterSpacing: 1.5,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          stops: const [0, .025, .06, .08, .11, .95, 1],
-                          colors: [
-                            Colors.white.withValues(alpha: .12),
-                            Colors.white.withValues(alpha: .2),
-                            Colors.black.withValues(alpha: .12),
-                            Colors.white.withValues(alpha: .05),
-                            Colors.transparent,
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: .12),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],

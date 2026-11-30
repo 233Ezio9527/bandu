@@ -14,6 +14,7 @@ import '../core/shelf_physics.dart';
 import '../data/shelf_layout.dart';
 import '../data/shelf_repository.dart';
 import 'shelf_materials.dart';
+import 'book_binding.dart';
 
 /// A normal free drop preserves pose. Coordinates belong to the destination
 /// container; a null seriesId moves the book out of its previous series.
@@ -1037,7 +1038,7 @@ class _PhysicalBookshelfState extends State<PhysicalBookshelf> {
   }
 
   Widget _overflow(List<_FreeItem> items) => SizedBox(
-    height: 44,
+    height: items.isEmpty ? 0 : 48,
     child: items.isEmpty
         ? null
         : Row(
@@ -1559,17 +1560,6 @@ class _Spine extends StatefulWidget {
 
 class _SpineState extends State<_Spine> {
   bool _hover = false, _focused = false;
-  static const _colors = [
-    Color(0xff4d624c),
-    Color(0xffb39d76),
-    Color(0xff874f42),
-    Color(0xff546a76),
-    Color(0xff8b9577),
-    Color(0xffc1ab88),
-    Color(0xff71604d),
-    Color(0xff8d705d),
-  ];
-
   Offset _anchor() {
     final box = context.findRenderObject();
     return box is RenderBox
@@ -1580,10 +1570,8 @@ class _SpineState extends State<_Spine> {
   @override
   Widget build(BuildContext context) {
     final flat = widget.pose == BookPose.flat;
-    final color = _colors[widget.book.book.id % _colors.length];
-    final foreground = color.computeLuminance() > .31
-        ? const Color(0xff3d3529)
-        : const Color(0xfff3e7cc);
+    final binding = BookBinding.forId(widget.book.book.id);
+    final color = binding.cloth, foreground = binding.ink;
     final title = widget.book.book.title;
     final short =
         title.characters.take(6).join('\n') +
@@ -1597,11 +1585,14 @@ class _SpineState extends State<_Spine> {
       overflow: TextOverflow.ellipsis,
       textAlign: flat ? TextAlign.left : TextAlign.center,
       style: TextStyle(
-        fontSize: flat ? 13 : 14,
-        height: 1.06,
+        fontFamily: 'SimSun',
+        fontFamilyFallback: const ['Noto Serif CJK SC', 'serif'],
+        fontSize: flat ? 14 : 15,
+        height: 1.1,
         fontWeight: FontWeight.w500,
         letterSpacing: flat ? 1 : 0,
         color: text,
+        backgroundColor: artwork == null ? null : color.withValues(alpha: .86),
         shadows: [
           Shadow(
             color: WindowAppearance.of(context)
@@ -1619,10 +1610,13 @@ class _SpineState extends State<_Spine> {
         onPressed: widget.enabled ? () => widget.onMenu(_anchor()) : null,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-        icon: Icon(
-          Icons.more_horiz,
-          size: 16,
-          color: text.withValues(alpha: text.a * .85),
+        icon: AnimatedOpacity(
+          opacity: _hover || _focused ? 1 : 0,
+          alwaysIncludeSemantics: true,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 100),
+          child: Icon(Icons.more_horiz, size: 16, color: text),
         ),
       ),
     );
@@ -1690,6 +1684,8 @@ class _SpineState extends State<_Spine> {
                   border: Border.all(
                     color: _focused
                         ? Theme.of(context).colorScheme.primary
+                        : _hover
+                        ? foreground.withValues(alpha: .8)
                         : Colors.black.withValues(alpha: .12),
                     width: _focused ? 2 : .5,
                   ),
@@ -1783,10 +1779,10 @@ class _SpineState extends State<_Spine> {
                           ),
                         ),
                         Positioned(
-                          left: 2,
-                          right: 2,
+                          left: 6,
+                          right: 6,
                           top: 28,
-                          height: 2,
+                          height: 1,
                           child: ColoredBox(
                             color: text.withValues(
                               alpha: artwork == null ? .26 : .12,
@@ -1794,10 +1790,10 @@ class _SpineState extends State<_Spine> {
                           ),
                         ),
                         Positioned(
-                          left: 2,
-                          right: 2,
+                          left: 6,
+                          right: 6,
                           bottom: 26,
-                          height: 2,
+                          height: 1,
                           child: ColoredBox(
                             color: text.withValues(
                               alpha: artwork == null ? .26 : .12,
@@ -1823,7 +1819,12 @@ class _SpineState extends State<_Spine> {
                                   horizontal: 5,
                                   vertical: 5,
                                 ),
-                                child: Center(child: titleText),
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: titleText,
+                                  ),
+                                ),
                               ),
                             ),
                             if (widget.book.author.isNotEmpty)
@@ -1834,7 +1835,7 @@ class _SpineState extends State<_Spine> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 9,
+                                    fontSize: 10,
                                     color: text.withValues(alpha: text.a * .8),
                                   ),
                                 ),

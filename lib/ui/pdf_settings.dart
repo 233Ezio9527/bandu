@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/pdf_options.dart';
 
 Future<PdfReadingOptions?> showPdfSettings(
@@ -19,7 +21,7 @@ Future<PdfReadingOptions?> showPdfSettings(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('阅读方式'),
+                const PaperSectionTitle('阅读方式'),
                 Wrap(
                   spacing: 8,
                   children: [
@@ -37,7 +39,7 @@ Future<PdfReadingOptions?> showPdfSettings(
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text('页面适应'),
+                const PaperSectionTitle('页面缩放'),
                 Wrap(
                   spacing: 8,
                   children: [
@@ -55,7 +57,7 @@ Future<PdfReadingOptions?> showPdfSettings(
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Text('为本书保存。PDF 保留原排版，仍可缩放、选文和跳转原书页码。'),
+                const Text('设置只用于这本 PDF。'),
               ],
             ),
           ),

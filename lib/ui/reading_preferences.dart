@@ -9,6 +9,7 @@ import '../data/reader_store.dart';
 import '../core/local_font.dart';
 import 'local_font_loader.dart';
 import 'stable_slider.dart';
+import 'reader_stationery.dart';
 import 'window_appearance.dart';
 
 class ReadingPreferencesPage extends StatefulWidget {
@@ -269,203 +270,281 @@ class _ReadingPreferencesPageState extends State<ReadingPreferencesPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('本书阅读排版')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text('只改变显示，不改写原文和划线坐标；PDF 保留原排版。可选系统字体或导入本地字体。'),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('隐藏未读章节标题'),
-          subtitle: const Text('默认关闭。开启后保留章节编号，只显示当前可见或允许的实际已读章节标题。'),
-          value: _hideTitles,
-          onChanged: (value) => setState(() => _hideTitles = value),
-        ),
-        KeyedSubtree(
-          key: ValueKey(('font-choice', _font, _fontBusy)),
-          child: DropdownButtonFormField<String>(
-            key: const ValueKey('reading-font'),
-            // Recreate the form field after an import or rejected selection.
-            // Its internal value must follow the actual loaded preview font.
-            initialValue: _font,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: '正文字体'),
-            items: [
-              const DropdownMenuItem(
-                value: 'sans',
-                child: Text('清晰黑体 / 系统无衬线'),
-              ),
-              const DropdownMenuItem(value: 'serif', child: Text('宋体 / 系统衬线')),
-              const DropdownMenuItem(value: 'system', child: Text('引擎默认字体')),
-              for (final entry in _fonts)
-                DropdownMenuItem(
-                  value: entry.id,
-                  child: Text(entry.name, overflow: TextOverflow.ellipsis),
+    body: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
+          children: [
+            const ReadingSectionTitle('排版预览'),
+            Card(
+              color: WindowAppearance.of(context)
+                  .background(Color(_background ?? 0xfff4f3ed)),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: _margin,
+                  vertical: 16,
                 ),
-              if (isLocalFont(_font) && !_fonts.any((f) => f.id == _font))
-                DropdownMenuItem(value: _font, child: const Text('本地字体暂不可用')),
-            ],
-            onChanged: _fontBusy ? null : (v) => _chooseFont(v!),
-          ),
-        ),
-        if (widget.store != null) ...[
-          Wrap(
-            spacing: 12,
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('import-local-font'),
-                onPressed: _fontBusy ? null : _importFont,
-                icon: const Icon(Icons.upload_file),
-                label: const Text('导入 TTF／OTF 字体'),
-              ),
-              if (isLocalFont(_font))
-                TextButton(
-                  key: const ValueKey('remove-local-font'),
-                  onPressed: _fontBusy ? null : () => _removeFont(_font),
-                  child: const Text('移除此字体'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${'\u2003' * (_indent < 0 ? 0 : _indent)}清晨，银狐停在石桥旁。',
+                      style: previewStyle,
+                    ),
+                    SizedBox(height: widget.fontSize * _gap),
+                    Text(
+                      '${'\u2003' * (_indent < 0 ? 0 : _indent)}林舟翻开书页，记下尚未解开的疑问。',
+                      style: previewStyle,
+                    ),
+                  ],
                 ),
-            ],
-          ),
-          const Text(
-            '每个字体最多 32 MiB，字体库最多 256 MiB；按需加载，本次运行累计最多加载 64 MiB 字体文件。字体随完整备份保存，使用中的字体不能移除；已加载字体的内存需退出应用后释放。',
-          ),
-        ],
-        if (_fontBusy) const LinearProgressIndicator(),
-        if (_fontError != null)
-          Text(
-            _fontError!,
-            key: const ValueKey('local-font-error'),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        const SizedBox(height: 20),
-        DropdownButtonFormField<int>(
-          key: const ValueKey('reading-indent'),
-          initialValue: _indent,
-          decoration: const InputDecoration(labelText: '首行缩进'),
-          items: [
-            const DropdownMenuItem(value: -1, child: Text('跟随原书')),
-            for (var n = 0; n <= 4; n++)
-              DropdownMenuItem(value: n, child: Text(n == 0 ? '不缩进' : '$n 字宽')),
-          ],
-          onChanged: (value) => setState(() => _indent = value!),
-        ),
-        const SizedBox(height: 20),
-        DropdownButtonFormField<String>(
-          key: const ValueKey('reading-palette'),
-          initialValue: _palette,
-          decoration: const InputDecoration(labelText: '正文配色'),
-          items: [
-            for (final entry in _palettes.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value.$1)),
-            const DropdownMenuItem(value: 'custom', child: Text('自定义颜色')),
-          ],
-          onChanged: (value) => _choosePalette(value!),
-        ),
-        const Text('配色只用于小说正文，原书配色可恢复。PDF 和漫画保持原样。'),
-        if (_palette == 'custom')
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final foreground in [true, false])
-                SizedBox(
-                  width: 180,
-                  child: TextField(
-                    key: ValueKey(
-                      foreground ? 'reading-foreground' : 'reading-background',
-                    ),
-                    controller: foreground ? _foregroundHex : _backgroundHex,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
-                      LengthLimitingTextInputFormatter(6),
-                    ],
-                    decoration: InputDecoration(
-                      labelText: foreground ? '文字颜色（六位色值）' : '背景颜色（六位色值）',
-                      prefixText: '#',
-                      errorText:
-                          _color(
-                                (foreground ? _foregroundHex : _backgroundHex)
-                                    .text,
-                              ) ==
-                              null
-                          ? '请输入六位颜色值'
-                          : null,
-                    ),
-                    onChanged: (text) => setState(() {
-                      final color = _color(text);
-                      if (color != null) {
-                        if (foreground) {
-                          _foreground = color;
-                        } else {
-                          _background = color;
-                        }
-                      }
-                    }),
+              ),
+            ),
+            const ReadingSectionTitle('字体'),
+            KeyedSubtree(
+              key: ValueKey(('font-choice', _font, _fontBusy)),
+              child: DropdownButtonFormField<String>(
+                key: const ValueKey('reading-font'),
+                // Recreate the form field after an import or rejected selection.
+                // Its internal value must follow the actual loaded preview font.
+                initialValue: _font,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: '正文字体'),
+                items: [
+                  const DropdownMenuItem(
+                    value: 'sans',
+                    child: Text('清晰黑体 / 系统无衬线'),
                   ),
-                ),
+                  const DropdownMenuItem(
+                    value: 'serif',
+                    child: Text('宋体 / 系统衬线'),
+                  ),
+                  const DropdownMenuItem(
+                    value: 'system',
+                    child: Text('引擎默认字体'),
+                  ),
+                  for (final entry in _fonts)
+                    DropdownMenuItem(
+                      value: entry.id,
+                      child: Text(entry.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  if (isLocalFont(_font) && !_fonts.any((f) => f.id == _font))
+                    DropdownMenuItem(
+                      value: _font,
+                      child: const Text('本地字体暂不可用'),
+                    ),
+                ],
+                onChanged: _fontBusy ? null : (v) => _chooseFont(v!),
+              ),
+            ),
+            if (widget.store != null) ...[
+              Wrap(
+                spacing: 12,
+                children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('import-local-font'),
+                    onPressed: _fontBusy ? null : _importFont,
+                    icon: const Icon(Icons.upload_file),
+                    label: const Text('导入 TTF／OTF 字体'),
+                  ),
+                  if (isLocalFont(_font))
+                    TextButton(
+                      key: const ValueKey('remove-local-font'),
+                      onPressed: _fontBusy ? null : () => _removeFont(_font),
+                      child: const Text('移除此字体'),
+                    ),
+                ],
+              ),
+              const ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text('字体文件与备份'),
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      '字体文件上限 32 MiB，字体库上限 256 MiB。每次运行最多加载 64 MiB，退出应用后释放。完整备份包含字体，移除前请先更换正在使用它的书籍字体。',
+                    ),
+                  ),
+                ],
+              ),
             ],
-          ),
-        const SizedBox(height: 20),
-        slider(
-          '行距倍数',
-          _height,
-          1.2,
-          2.6,
-          14,
-          (v) => setState(() => _height = v),
-        ),
-        slider('段间距（倍字号）', _gap, 0, 2, 20, (v) => setState(() => _gap = v)),
-        slider('左右边距', _margin, 8, 64, 14, (v) => setState(() => _margin = v)),
-        Card(
-          color: WindowAppearance.of(context)
-              .background(Color(_background ?? 0xfff4f3ed)),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: _margin, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            if (_fontBusy) const LinearProgressIndicator(),
+            if (_fontError != null)
+              Text(
+                _fontError!,
+                key: const ValueKey('local-font-error'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            const SizedBox(height: 20),
+            const ReadingSectionTitle('书页配色'),
+            DropdownButtonFormField<String>(
+              key: const ValueKey('reading-palette'),
+              initialValue: _palette,
+              decoration: const InputDecoration(labelText: '正文配色'),
+              items: [
+                for (final entry in _palettes.entries)
+                  DropdownMenuItem(
+                    value: entry.key,
+                    child: Row(
+                      children: [
+                        if (entry.value.$3 != null) ...[
+                          Container(
+                            width: 22,
+                            height: 18,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Color(entry.value.$3!),
+                              border: Border.all(
+                                color: Theme.of(context).dividerColor,
+                              ),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: Text(
+                              '文',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(entry.value.$2!),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(entry.value.$1),
+                      ],
+                    ),
+                  ),
+                const DropdownMenuItem(value: 'custom', child: Text('自定义颜色')),
+              ],
+              onChanged: (value) => _choosePalette(value!),
+            ),
+            const SizedBox(height: 8),
+            if (_palette == 'custom')
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final foreground in [true, false])
+                    SizedBox(
+                      width: 180,
+                      child: TextField(
+                        key: ValueKey(
+                          foreground
+                              ? 'reading-foreground'
+                              : 'reading-background',
+                        ),
+                        controller: foreground
+                            ? _foregroundHex
+                            : _backgroundHex,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp('[0-9a-fA-F]'),
+                          ),
+                          LengthLimitingTextInputFormatter(6),
+                        ],
+                        decoration: InputDecoration(
+                          labelText: foreground ? '文字颜色（六位色值）' : '背景颜色（六位色值）',
+                          prefixText: '#',
+                          errorText:
+                              _color(
+                                    (foreground
+                                            ? _foregroundHex
+                                            : _backgroundHex)
+                                        .text,
+                                  ) ==
+                                  null
+                              ? '请输入六位颜色值'
+                              : null,
+                        ),
+                        onChanged: (text) => setState(() {
+                          final color = _color(text);
+                          if (color != null) {
+                            if (foreground) {
+                              _foreground = color;
+                            } else {
+                              _background = color;
+                            }
+                          }
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 20),
+            const ReadingSectionTitle('段落与留白'),
+            DropdownButtonFormField<int>(
+              key: const ValueKey('reading-indent'),
+              initialValue: _indent,
+              decoration: const InputDecoration(labelText: '首行缩进'),
+              items: [
+                const DropdownMenuItem(value: -1, child: Text('跟随原书')),
+                for (var n = 0; n <= 4; n++)
+                  DropdownMenuItem(
+                    value: n,
+                    child: Text(n == 0 ? '不缩进' : '$n 字宽'),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _indent = value!),
+            ),
+            const SizedBox(height: 20),
+            slider(
+              '行距倍数',
+              _height,
+              1.2,
+              2.6,
+              14,
+              (v) => setState(() => _height = v),
+            ),
+            slider('段间距（倍字号）', _gap, 0, 2, 20, (v) => setState(() => _gap = v)),
+            slider(
+              '左右边距',
+              _margin,
+              8,
+              64,
+              14,
+              (v) => setState(() => _margin = v),
+            ),
+            const ReadingSectionTitle('目录'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('隐藏未读章节标题'),
+              subtitle: const Text('保留章节编号，只显示当前可见或允许回顾的已读标题。'),
+              value: _hideTitles,
+              onChanged: (value) => setState(() => _hideTitles = value),
+            ),
+            const Divider(height: 24),
+            Wrap(
+              spacing: 12,
               children: [
-                Text(
-                  '${'\u2003' * (_indent < 0 ? 0 : _indent)}清晨，银狐停在石桥旁。',
-                  style: previewStyle,
+                FilledButton(
+                  key: const ValueKey('save-reading-options'),
+                  onPressed: _customValid && !_fontBusy
+                      ? () => Navigator.pop(context, value)
+                      : null,
+                  child: const Text('保存本书排版'),
                 ),
-                SizedBox(height: widget.fontSize * _gap),
-                Text(
-                  '${'\u2003' * (_indent < 0 ? 0 : _indent)}林舟翻开书页，记下尚未解开的疑问。',
-                  style: previewStyle,
+                TextButton(
+                  onPressed: () => setState(() {
+                    _font = 'sans';
+                    _height = 1.8;
+                    _gap = .8;
+                    _margin = 24;
+                    _hideTitles = false;
+                    _indent = -1;
+                    _foreground = null;
+                    _background = null;
+                    _palette = 'original';
+                    _foregroundHex.text = '343C39';
+                    _backgroundHex.text = 'F4F3ED';
+                  }),
+                  child: const Text('恢复默认'),
                 ),
               ],
             ),
-          ),
-        ),
-        Wrap(
-          spacing: 12,
-          children: [
-            FilledButton(
-              key: const ValueKey('save-reading-options'),
-              onPressed: _customValid && !_fontBusy
-                  ? () => Navigator.pop(context, value)
-                  : null,
-              child: const Text('保存本书排版'),
-            ),
-            TextButton(
-              onPressed: () => setState(() {
-                _font = 'sans';
-                _height = 1.8;
-                _gap = .8;
-                _margin = 24;
-                _hideTitles = false;
-                _indent = -1;
-                _foreground = null;
-                _background = null;
-                _palette = 'original';
-                _foregroundHex.text = '343C39';
-                _backgroundHex.text = 'F4F3ED';
-              }),
-              child: const Text('恢复默认'),
-            ),
           ],
         ),
-      ],
+      ),
     ),
   );
 }

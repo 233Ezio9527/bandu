@@ -82,13 +82,13 @@ class ImportAiSettingsEditor extends StatelessWidget {
                   ),
           ),
         const SizedBox(height: 6),
-        const Text('这里只保存选择，不会请求 AI。全文预解析须先查看 token 估算，再单独确认开始；扫描 PDF 不做 OCR。'),
-        if (profiles.isEmpty) const Text('API 池尚未配置；可以先导入阅读，稍后设置 API。'),
+        const Text('全文预解析会先估算 token 用量，确认后才开始。扫描版 PDF 仅使用已有文本。'),
+        if (profiles.isEmpty) const Text('可以先导入阅读，需要伴读时再添加 API 接口。'),
         CheckboxListTile(
           key: const ValueKey('import-override-ai'),
           contentPadding: EdgeInsets.zero,
           title: const Text('更新已有原文时，也应用以上 API 和解析方式'),
-          subtitle: const Text('未勾选时沿用原书配置；新书按以上选择保存。'),
+          subtitle: const Text('更新原文时默认沿用原书设置。'),
           value: settings.overrideAi,
           onChanged: !enabled
               ? null

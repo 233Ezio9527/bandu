@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/models.dart';
 import '../ai/task_routes.dart';
 
@@ -72,7 +74,7 @@ class _TaskRoutesPageState extends State<TaskRoutesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('按任务选择模型'),
       actions: [TextButton(onPressed: _save, child: const Text('保存'))],

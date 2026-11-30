@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../core/epub_source.dart';
 import '../data/chapter_rules.dart';
 import '../data/reader_store.dart';
@@ -160,7 +162,7 @@ class _ChapterEditorPageState extends State<ChapterEditorPage> {
   @override
   Widget build(BuildContext context) => PopScope<bool>(
     canPop: !_busy,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('手动编辑目录'),
         leading: IconButton(

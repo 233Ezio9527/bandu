@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import 'paper_page.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/library_backup.dart';
@@ -347,7 +349,7 @@ class _LibraryMaintenancePageState extends State<LibraryMaintenancePage> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy && !_restart,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('存储与备份'),
         automaticallyImplyLeading: !_busy && !_restart,

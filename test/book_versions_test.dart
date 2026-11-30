@@ -150,6 +150,8 @@ void main() {
         'textFilters': [],
         'experience': {'panelSide': 'left'},
         'comicAnchor': {'page': 7},
+        'graphViewport': {'offset': 0, 'end': 5},
+        'graphPageEnd': 5,
       }),
     ]);
     await store.customStatement('INSERT INTO reading_options VALUES(?,?)', [
@@ -190,6 +192,8 @@ void main() {
     expect(options['importEncoding'], 'new-codec');
     expect(options['font'], 'serif');
     expect(options.containsKey('comicAnchor'), false);
+    expect(options.containsKey('graphViewport'), false);
+    expect(options.containsKey('graphPageEnd'), false);
     final shelf = (await ShelfRepository(store, root).byId(next))!;
     expect(shelf.book.title, '自定义书名');
     expect(shelf.group, '收藏');

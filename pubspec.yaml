@@ -1,7 +1,7 @@
 name: bandu_reader
 description: Bounded-memory reading and source-selection prototype for Windows and Android.
 publish_to: none
-version: 0.67.0+67
+version: 0.70.0+70
 environment:
   sdk: ^3.13.0
   flutter: '>=3.47.0'
@@ -37,3 +37,4 @@ flutter:
     - assets/fonts/BanduReportSC-Regular.ttf
     - assets/fonts/OFL-NotoSansSC.txt
     - assets/fonts/REPORT-FONT.json
+    - assets/skills/reading-relationships.md

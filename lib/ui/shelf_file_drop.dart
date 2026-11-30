@@ -216,8 +216,8 @@ class _ShelfFileDropState extends State<ShelfFileDrop>
                   color: colors.surface.withValues(
                     alpha: colors.surface.a * .92,
                   ),
-                  border: Border.all(color: colors.primary, width: 2),
-                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colors.primary, width: 1.5),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Center(
                   child: Padding(
@@ -226,13 +226,13 @@ class _ShelfFileDropState extends State<ShelfFileDrop>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.file_download_outlined,
+                          Icons.drive_folder_upload_outlined,
                           size: 40,
                           color: colors.primary,
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          _preparing ? '正在准备拖入的文件…' : '松手，放进书架',
+                          _preparing ? '正在准备文件…' : '松开以导入书籍',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),

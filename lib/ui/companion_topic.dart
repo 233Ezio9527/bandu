@@ -319,7 +319,7 @@ class _CompanionTopicPageState extends State<CompanionTopicPage> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
+            constraints: const BoxConstraints(maxWidth: 760),
             child: Column(
               children: [
                 if (!keyboardCompact)
@@ -331,6 +331,7 @@ class _CompanionTopicPageState extends State<CompanionTopicPage> {
                     child: Text(
                       '原文 [${selected.source.start}, ${selected.source.end}) · 从 #${selected.id} 继续'
                       '${widget.session.queued.isEmpty ? '' : ' · ${widget.session.queued.length} 条排队中'}',
+                      style: Theme.of(context).textTheme.labelMedium,
                     ),
                   ),
                 if (_error != null)
@@ -372,15 +373,38 @@ class _CompanionTopicPageState extends State<CompanionTopicPage> {
                                         ? '${item.content.substring(0, 1200)}…'
                                         : item.content,
                                   );
-                            return Card(
+                            return DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(
+                                    color: isCurrent
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(context).dividerColor,
+                                  ),
+                                ),
+                              ),
                               child: Padding(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.fromLTRB(
+                                  4,
+                                  16,
+                                  4,
+                                  22,
+                                ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       '版本 #${item.id}${item.replyTo == null ? '' : ' · 回复 #${item.replyTo}'}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
                                     ),
+                                    const SizedBox(height: 6),
                                     ExplanationView(
                                       value: value,
                                       scopeKey: widget.scopeKey,
@@ -421,8 +445,9 @@ class _CompanionTopicPageState extends State<CompanionTopicPage> {
                     },
                     child: const Text('跟随输出'),
                   ),
+                const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -436,8 +461,7 @@ class _CompanionTopicPageState extends State<CompanionTopicPage> {
                           maxLength: 2000,
                           decoration: InputDecoration(
                             labelText: '向 #${selected.id} 追问',
-                            hintText: '例如：你为什么这样理解他的动机？',
-                            border: const OutlineInputBorder(),
+                            hintText: '写下追问…',
                             counterText: '',
                           ),
                         ),

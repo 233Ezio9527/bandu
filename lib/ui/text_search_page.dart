@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/text_search.dart';
 import '../core/text_blocks.dart';
 
@@ -109,7 +111,7 @@ class _TextSearchViewState extends State<TextSearchView>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('本书文本查找')),
     body: ListView(
       controller: _scroll,

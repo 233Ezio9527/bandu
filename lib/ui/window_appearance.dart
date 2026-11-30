@@ -258,12 +258,34 @@ class WindowAppearance extends InheritedWidget {
       labelMedium: textStyle(base.labelMedium),
       labelSmall: textStyle(base.labelSmall),
     );
+    BorderSide fadeSide(BorderSide side) =>
+        side.copyWith(color: background(side.color));
+    ShapeBorder? fadeOutline(ShapeBorder? shape) {
+      if (shape is OutlinedBorder) {
+        return shape.copyWith(side: fadeSide(shape.side));
+      }
+      if (shape is Border) {
+        return Border(
+          top: fadeSide(shape.top),
+          bottom: fadeSide(shape.bottom),
+          left: fadeSide(shape.left),
+          right: fadeSide(shape.right),
+        );
+      }
+      return shape;
+    }
+
     return original.copyWith(
       colorScheme: scheme,
       scaffoldBackgroundColor: background(original.scaffoldBackgroundColor),
       canvasColor: background(original.canvasColor),
       cardColor: background(original.cardColor),
       dividerColor: background(original.dividerColor),
+      dividerTheme: original.dividerTheme.copyWith(
+        color: original.dividerTheme.color == null
+            ? null
+            : background(original.dividerTheme.color!),
+      ),
       shadowColor: background(original.shadowColor),
       disabledColor: foreground(original.disabledColor),
       textTheme: text(original.textTheme),
@@ -272,6 +294,8 @@ class WindowAppearance extends InheritedWidget {
         color: foreground(original.iconTheme.color ?? colors.onSurface),
       ),
       appBarTheme: original.appBarTheme.copyWith(
+        titleTextStyle: textStyle(original.appBarTheme.titleTextStyle),
+        shape: fadeOutline(original.appBarTheme.shape),
         backgroundColor: background(
           original.appBarTheme.backgroundColor ?? colors.surface,
         ),
@@ -281,63 +305,76 @@ class WindowAppearance extends InheritedWidget {
         surfaceTintColor: Colors.transparent,
       ),
       cardTheme: original.cardTheme.copyWith(
+        shape: fadeOutline(original.cardTheme.shape),
         color: background(
           original.cardTheme.color ?? colors.surfaceContainerLow,
         ),
         surfaceTintColor: Colors.transparent,
       ),
       dialogTheme: original.dialogTheme.copyWith(
+        shape: fadeOutline(original.dialogTheme.shape),
         backgroundColor: background(
           original.dialogTheme.backgroundColor ?? colors.surfaceContainerHigh,
         ),
         surfaceTintColor: Colors.transparent,
       ),
       popupMenuTheme: original.popupMenuTheme.copyWith(
+        shape: fadeOutline(original.popupMenuTheme.shape),
         color: background(
           original.popupMenuTheme.color ?? colors.surfaceContainer,
         ),
         surfaceTintColor: Colors.transparent,
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: background(colors.primary),
-          foregroundColor: foreground(colors.onPrimary),
-          disabledForegroundColor: foreground(
-            colors.onSurface.withValues(alpha: .38),
-          ),
-          disabledBackgroundColor: background(
-            colors.onSurface.withValues(alpha: .12),
+        style: (original.filledButtonTheme.style ?? const ButtonStyle()).merge(
+          FilledButton.styleFrom(
+            backgroundColor: background(colors.primary),
+            foregroundColor: foreground(colors.onPrimary),
+            disabledForegroundColor: foreground(
+              colors.onSurface.withValues(alpha: .38),
+            ),
+            disabledBackgroundColor: background(
+              colors.onSurface.withValues(alpha: .12),
+            ),
           ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: background(colors.surfaceContainerLow),
-          foregroundColor: foreground(colors.primary),
-          surfaceTintColor: Colors.transparent,
-          disabledForegroundColor: foreground(
-            colors.onSurface.withValues(alpha: .38),
-          ),
-          disabledBackgroundColor: background(
-            colors.onSurface.withValues(alpha: .12),
-          ),
-        ),
+        style: (original.elevatedButtonTheme.style ?? const ButtonStyle())
+            .merge(
+              ElevatedButton.styleFrom(
+                backgroundColor: background(colors.surfaceContainerLow),
+                foregroundColor: foreground(colors.primary),
+                surfaceTintColor: Colors.transparent,
+                disabledForegroundColor: foreground(
+                  colors.onSurface.withValues(alpha: .38),
+                ),
+                disabledBackgroundColor: background(
+                  colors.onSurface.withValues(alpha: .12),
+                ),
+              ),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: foreground(colors.primary),
-          disabledForegroundColor: foreground(
-            colors.onSurface.withValues(alpha: .38),
+        style: (original.textButtonTheme.style ?? const ButtonStyle()).merge(
+          TextButton.styleFrom(
+            foregroundColor: foreground(colors.primary),
+            disabledForegroundColor: foreground(
+              colors.onSurface.withValues(alpha: .38),
+            ),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: foreground(colors.primary),
-          disabledForegroundColor: foreground(
-            colors.onSurface.withValues(alpha: .38),
-          ),
-        ),
+        style: (original.outlinedButtonTheme.style ?? const ButtonStyle())
+            .merge(
+              OutlinedButton.styleFrom(
+                foregroundColor: foreground(colors.primary),
+                disabledForegroundColor: foreground(
+                  colors.onSurface.withValues(alpha: .38),
+                ),
+              ),
+            ),
       ),
       inputDecorationTheme: original.inputDecorationTheme.copyWith(
         labelStyle: TextStyle(color: foreground(colors.onSurfaceVariant)),

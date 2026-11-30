@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/task_prompts.dart';
 import '../ai/task_routes.dart';
 
@@ -42,7 +44,7 @@ class _TaskPromptsPageState extends State<TaskPromptsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('任务补充提示词'),
       actions: [TextButton(onPressed: _save, child: const Text('保存'))],

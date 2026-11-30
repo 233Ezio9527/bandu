@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ideas/repository.dart';
 import '../ai/repository.dart';
 import '../ideas/attachment.dart';
@@ -448,7 +450,7 @@ class _IdeaEditorPageState extends State<IdeaEditorPage>
     onPopInvokedWithResult: (didPop, result) {
       if (!didPop) unawaited(_leave());
     },
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('编辑点子'),
         actions: [

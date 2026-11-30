@@ -104,13 +104,11 @@ class ImportTemplateSettingsEditor extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          '模板是独立副本；只覆盖勾选的偏好。API、密钥、防剧透权限、阅读进度和历史成果保持本书设置，不会启动 AI。更新原文默认沿用原书设置。',
-        ),
+        const Text('只复制勾选的偏好。接口密钥、防剧透权限、阅读进度和历史记录沿用原书。'),
         if (selected != null)
           ExpansionTile(
             key: ValueKey('import-template-fields-${selected.name}'),
-            title: Text('预览并选择模板覆盖字段（${fields.length} 项）'),
+            title: Text('选择要复制的偏好（${fields.length} 项）'),
             children: [
               for (final field in TemplateField.values.where(
                 selected.fields.contains,

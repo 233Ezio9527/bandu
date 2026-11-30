@@ -19,6 +19,7 @@ import '../diagnostics/ordinary_performance.dart';
 import '../data/highlight_ranges.dart';
 import 'epub_surface.dart';
 import 'reading_canvas.dart';
+import 'reader_stationery.dart';
 import '../data/reading_options.dart';
 import '../data/reader_experience.dart';
 import 'volume_page_keys.dart';
@@ -643,7 +644,7 @@ class _ContinuousReaderState extends State<ContinuousReader>
         viewport is RenderBox &&
             viewport.hasSize &&
             _sourceEndsIn(viewport.localToGlobal(Offset.zero) & viewport.size);
-    return Row(
+    return ReaderFolio(
       children: [
         IconButton(
           key: const ValueKey('reader-page-prev'),

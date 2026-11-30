@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../core/text_blocks.dart';
 import '../data/reader_store.dart';
 import 'copy_text.dart';
@@ -221,7 +223,7 @@ class _ReadingMarksPageState extends State<ReadingMarksPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: Text(widget.readOnly ? '选择原文上下文' : '书签、划线与笔记')),
     body: SafeArea(
       child: Column(
@@ -455,10 +457,24 @@ class _MarkCardState extends State<_MarkCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (mark.label.isNotEmpty) SelectableText(mark.label),
-                    SelectableText(
-                      source.displayText.trim().isEmpty
-                          ? '原文已被本书过滤规则隐藏'
-                          : source.displayText,
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 10),
+                      padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: SelectableText(
+                        source.displayText.trim().isEmpty
+                            ? '原文已被本书过滤规则隐藏'
+                            : source.displayText,
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(height: 1.65),
+                      ),
                     ),
                     if (mark.note.isNotEmpty)
                       Padding(

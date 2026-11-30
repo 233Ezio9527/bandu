@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/library_files.dart';
 import '../data/reader_store.dart';
 import '../data/source_cleanup.dart';
@@ -302,7 +304,7 @@ class _SourceCleanupScreenState extends State<SourceCleanupScreen>
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy || _operation == 'loading',
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('清理旧原文'),
         automaticallyImplyLeading: !_busy || _operation == 'loading',

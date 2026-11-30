@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import 'paper_page.dart';
+
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import 'copy_text.dart';
@@ -26,7 +29,6 @@ import '../ideas/session.dart';
 import '../data/library_files.dart';
 import 'ai_markdown.dart';
 import 'explanation_view.dart' show explanationStatus;
-import 'idea_label.dart';
 import 'idea_editor.dart';
 import 'summary_editor.dart';
 import 'idea_preview.dart';
@@ -260,40 +262,13 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
-      title: const IdeaLabel(),
+      title: Text(widget.bookId == null ? '总灵感库' : '本书灵感'),
       actions: [
-        PopupMenuButton<String>(
-          tooltip: '筛选点子',
-          icon: const Icon(Icons.filter_list),
-          onSelected: (value) {
-            setState(() {
-              _favorites = value == 'favorites';
-              _deleted = value == 'deleted';
-            });
-            _load(reset: true);
-          },
-          itemBuilder: (_) => [
-            CheckedPopupMenuItem(
-              value: 'all',
-              checked: !_favorites && !_deleted,
-              child: const Text('全部点子'),
-            ),
-            CheckedPopupMenuItem(
-              value: 'favorites',
-              checked: _favorites,
-              child: const Text('仅收藏'),
-            ),
-            CheckedPopupMenuItem(
-              value: 'deleted',
-              checked: _deleted,
-              child: const Text('已删除'),
-            ),
-          ],
-        ),
         PopupMenuButton<bool>(
           tooltip: '导出灵感',
+          icon: const Icon(Icons.file_download_outlined),
           enabled: !_exporting,
           onSelected: _export,
           itemBuilder: (_) => [
@@ -332,19 +307,42 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${widget.bookTitle ?? '跨书灵感总览'}${_deleted
-                      ? ' · 已删除'
-                      : _favorites
-                      ? ' · 收藏'
-                      : ''}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                if (widget.bookTitle != null)
+                  PaperSectionTitle(widget.bookTitle!),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final filter in const [
+                      ('all', '全部点子'),
+                      ('favorites', '收藏'),
+                      ('deleted', '已删除'),
+                    ])
+                      ChoiceChip(
+                        label: Text(filter.$2),
+                        showCheckmark: false,
+                        selected:
+                            filter.$1 ==
+                            (_deleted
+                                ? 'deleted'
+                                : _favorites
+                                ? 'favorites'
+                                : 'all'),
+                        onSelected: (_) {
+                          setState(() {
+                            _favorites = filter.$1 == 'favorites';
+                            _deleted = filter.$1 == 'deleted';
+                          });
+                          _load(reset: true);
+                        },
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -369,7 +367,7 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
                         key: const ValueKey('idea-tag-filter'),
                         onSubmitted: (_) => _load(reset: true),
                         decoration: const InputDecoration(
-                          labelText: '精确标签',
+                          labelText: '标签',
                           counterText: '',
                           isDense: true,
                         ),
@@ -382,7 +380,7 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
                     ),
                   ],
                 ),
-                if (!_deleted)
+                if (!_deleted && _selected.isNotEmpty)
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
@@ -391,13 +389,13 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
                         onPressed: _selected.isEmpty || widget.session.busy
                             ? null
                             : _summary,
-                        icon: const Icon(Icons.auto_awesome, size: 18),
-                        label: const Text('AI 总结所选 · 保留原始点子'),
+                        icon: const Icon(Icons.subject_outlined, size: 18),
+                        label: const Text('总结所选点子'),
                       ),
                     ],
                   ),
-                if (widget.bookId == null)
-                  const Text('可跨书选择点子总结；开始前选择模型配置与用量归属书。点击点子仍进入所属书籍。'),
+                if (widget.bookId == null && _selected.isNotEmpty)
+                  const Text('跨书总结时，可选择使用哪本书的模型和额度。'),
                 if (_error != null)
                   Text(
                     _error!,
@@ -453,8 +451,20 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
                 );
               }
               final item = _items[i];
-              return Card(
+              final theme = Theme.of(context);
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+                  ),
+                ),
                 child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 10,
+                  ),
+                  selected: _selected.contains(item.id),
+                  selectedTileColor: theme.colorScheme.secondaryContainer,
                   leading: _deleted
                       ? const Icon(Icons.lightbulb_outline)
                       : Checkbox(
@@ -469,12 +479,38 @@ class _IdeaLibraryPageState extends State<IdeaLibraryPage> {
                         ),
                   title: Text(
                     item.title.isEmpty ? ideaPreview(item.body) : item.title,
-                    maxLines: 3,
+                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 19),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(
-                    '${item.favorite ? '★ ' : ''}${item.bookTitle} · #${item.id}\n${item.title.isEmpty ? '' : '${ideaPreview(item.body)}\n'}${item.tags.map((t) => '#$t').join(' ')}',
-                    maxLines: 3,
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (item.title.isNotEmpty &&
+                            item.body.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              ideaPreview(item.body),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        Text(
+                          [
+                            '${item.favorite ? '★ ' : ''}${item.bookTitle}',
+                            ...item.tags.map((tag) => '#$tag'),
+                          ].join('  ·  '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   trailing: PopupMenuButton<String>(
                     tooltip: '管理点子',
@@ -841,9 +877,9 @@ class _IdeaComposePageState extends State<IdeaComposePage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
-      title: const IdeaLabel(),
+      title: const Text('写点子'),
       actions: [
         if (widget.onLibrary != null)
           IconButton(
@@ -1629,9 +1665,9 @@ class _IdeaHistoryPageState extends State<IdeaHistoryPage>
   Widget build(BuildContext context) {
     final s = widget.session, note = _latestNote ?? widget.idea;
     _scheduleHistoryCheck();
-    return Scaffold(
+    return PaperPage(
       appBar: AppBar(
-        title: const IdeaLabel(),
+        title: Text(note == null ? '灵感总结' : '点子与讨论'),
         actions: [
           if (note != null)
             IconButton(

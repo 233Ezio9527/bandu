@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import 'paper_page.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 import '../core/ingest_worker.dart';
@@ -118,7 +120,7 @@ class _OriginalIdentityPageState extends State<OriginalIdentityPage>
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_working,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('核对旧书文件'),
         automaticallyImplyLeading: !_working,

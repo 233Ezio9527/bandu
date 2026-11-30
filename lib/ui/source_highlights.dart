@@ -14,9 +14,12 @@ class SourceHighlights extends StatelessWidget {
     required this.sourceStart,
     required this.prefixLength,
     required this.ranges,
+    this.fillColor,
+    this.lineColor,
     required this.child,
   });
   final GlobalKey textKey;
+  final Color? fillColor, lineColor;
   final int sourceStart, prefixLength;
   final List<SourceRange> ranges;
   final Widget child;
@@ -29,9 +32,9 @@ class SourceHighlights extends StatelessWidget {
       prefixLength: prefixLength,
       ranges: ranges,
       fillColor: WindowAppearance.of(context)
-          .background(const Color(0xffffe6a1)),
+          .background(fillColor ?? const Color(0xffffe6a1)),
       lineColor: WindowAppearance.of(context)
-          .foreground(const Color(0xffb4811b)),
+          .foreground(lineColor ?? const Color(0xffb4811b)),
     ),
     child: child,
   );

@@ -1,11 +1,11 @@
 {
   "description": "Portable development handoff; historical machine-specific evidence remains on the original development computer.",
-  "snapshotDate": "2026-11-06",
+  "snapshotDate": "2026-11-30",
   "development": {
-    "version": "0.67.0+67",
+    "version": "0.70.0+70",
     "schema": 32,
     "source": ".",
-    "status": "Transparent custom Windows frame with window controls and reserved collapsed companion panel layout implemented; Windows candidate built; user desktop acceptance pending",
+    "status": "阅读关系图谱 Windows 候选版已构建；待用户集中验收",
     "completeV1": false,
     "delivered": false,
     "published": false,
@@ -19,9 +19,9 @@
     "currentNativeUiExecuted": false,
     "currentMemoryMeasured": false,
     "currentWork": [
-      "Custom transparent Windows frame and title bar with native move/resize/minimize/maximize/close controls",
-      "Collapsed companion panel uses reserved layout space and no longer overlays chapter/font/toolbar controls",
-      "Non-UI controller/data/theme tests, static analysis and normal Windows build; user owns native and page acceptance"
+      "小说书籍详情新增随阅读进度更新的人物与事件图谱",
+      "内置有出处的人物关系与事件提取规则，沿用本书配置的模型及用量记录",
+      "只分析当前阅读位置以内的实际已读原文，分段缓存、停止与续提"
     ],
     "remaining": [
       "Windows compatibility and usable ordinary release acceptance",
@@ -30,17 +30,16 @@
     ],
     "limitations": [
       "Physical layout, level names, series and spine images are local to each library and are not included in portable backup.",
-      "The custom maximize button does not show the Windows 11 hover Snap layout menu."
+      "The custom maximize button does not show the Windows 11 hover Snap layout menu.",
+      "Relationship graph extraction caches are local to an active library and can be regenerated after a portable restore."
     ],
-    "priorVerificationSummary": {
-      "note": "Recorded from the existing v067 evidence; not rerun during repository preparation. Original artifacts are not tracked in Git.",
-      "nonUiTestsPassed": 30,
-      "nonUiTestsFailed": 0,
-      "nativeNonUiAssertionsPassed": 20,
+    "handoff": "docs/DEVELOPMENT_HANDOFF.md",
+    "verificationSummary": {
+      "nonUiTestsPassed": 60,
       "staticAnalysis": "No issues found",
       "ordinaryWindowsReleaseBuilt": true,
+      "zipCrcPassed": true,
       "fullRegressionExecuted": false
-    },
-    "handoff": "docs/DEVELOPMENT_HANDOFF.md"
+    }
   }
 }

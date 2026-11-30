@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../analysis/controller.dart';
 import '../analysis/estimate.dart';
 import '../analysis/job_progress.dart';
@@ -320,7 +322,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
   Widget build(BuildContext context) {
     final controller = widget.controller,
         locked = _working || controller.busy || controller.preparing;
-    return Scaffold(
+    return PaperPage(
       appBar: AppBar(
         title: const Text('本书小说解析'),
         actions: [
@@ -336,7 +338,8 @@ class _AnalysisPageState extends State<AnalysisPage> {
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const Text('解析资料会保存原文出处。严格防剧透时，未到允许范围的资料保持折叠；全文预解析不代表已读。'),
+                const PaperSectionTitle('解析范围'),
+                const Text('资料保留原文出处。开启严格防剧透后，未读部分保持折叠。全文预解析不会改变阅读进度。'),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: _mode,
@@ -377,7 +380,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  '上限在每次请求前检查，正在生成的一次请求可能超过剩余额度。接口不提供用量时会按本地文本估算计入。重新打开后需要手动继续；安卓切到后台会暂停。',
+                  '上限在每次请求前检查，正在生成的一次请求可能超过剩余额度。接口不提供用量时会按本地文本估算计入。重新打开后可手动继续。',
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -409,7 +412,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   Text('$_done / $_total 原文字符'),
                 ],
                 if (_estimate case final estimate?) ...[
-                  const Divider(height: 30),
+                  const PaperSectionTitle('本地估算'),
                   Text(
                     '原文 ${estimate.rawUnits} 字符，过滤后 ${estimate.visibleUnits} 字符；${estimate.source.chapters} 章，${estimate.requests} 次分段请求。',
                   ),
@@ -462,8 +465,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                       ),
                     ),
                   ),
-                const Divider(height: 30),
-                const Text('解析任务与历史'),
+                const PaperSectionTitle('解析任务与历史'),
                 if (_activeProgressJob case final active?)
                   if (!_jobs.any((job) => job.id == active.id) &&
                       _progress[active.id] != null)

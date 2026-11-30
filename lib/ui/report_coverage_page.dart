@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../reports/controller.dart';
 import '../reports/coverage.dart';
 
@@ -91,7 +93,7 @@ class _ReportCoverageScreenState extends State<ReportCoverageScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('解析资料缺口'),
       actions: [

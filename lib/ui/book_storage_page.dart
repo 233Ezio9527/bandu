@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/book_storage.dart';
 import '../data/library_files.dart';
 import '../data/reader_store.dart';
@@ -64,7 +66,7 @@ class _BookStoragePageState extends State<BookStoragePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('逐书存储与缓存'),
       actions: [
@@ -382,7 +384,7 @@ class _BookStorageDetailPageState extends State<BookStorageDetailPage> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy || _measuring,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('本书存储详情'),
         automaticallyImplyLeading: !_busy || _measuring,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/cleanup_references.dart';
 import '../data/generated_cleanup.dart';
 import '../data/generated_cleanup_commit.dart';
@@ -331,7 +333,7 @@ class _GeneratedCleanupScreenState extends State<GeneratedCleanupScreen>
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_working,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('清理生成内容'),
         automaticallyImplyLeading: !_working,

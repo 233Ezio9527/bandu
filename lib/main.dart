@@ -7,6 +7,8 @@ import 'ai/work_coordinator.dart';
 import 'analysis/controller.dart';
 import 'analysis/as_read_planner.dart';
 import 'ui/analysis_page.dart';
+import 'ui/library_rail.dart';
+import 'ui/paper_theme.dart';
 import 'ui/analysis_results_page.dart';
 import 'ui/book_chat.dart';
 import 'ui/reports_page.dart';
@@ -16,6 +18,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection, RenderBox;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -62,6 +65,8 @@ import 'ideas/attachment_access.dart';
 import 'ui/idea_label.dart';
 import 'ui/idea_library.dart';
 import 'data/shelf_repository.dart';
+import 'graph/graph_source.dart';
+import 'graph/relationship_graph.dart';
 import 'data/reading_options.dart';
 import 'data/reader_experience.dart';
 import 'data/text_search.dart';
@@ -73,6 +78,7 @@ import 'ui/chapter_rules_page.dart';
 import 'ai/chapter_assistant.dart';
 import 'ui/reader_workspace.dart';
 import 'ui/reader_palette.dart';
+import 'ui/reader_stationery.dart';
 import 'ui/reader_system_ui.dart';
 import 'ui/reader_interaction_settings.dart';
 import 'ui/shelf_view.dart';
@@ -102,6 +108,7 @@ import 'data/comic_options.dart';
 import 'ui/comic_surface.dart';
 import 'ui/comic_settings.dart';
 import 'ui/shelf_shortcut_settings.dart';
+import 'ui/settings_index.dart';
 import 'ui/window_appearance.dart';
 import 'ui/window_appearance_settings.dart';
 import 'ui/desktop_window_frame.dart';
@@ -126,6 +133,7 @@ Future<void> main(List<String> args) async {
   } catch (error) {
     runApp(
       MaterialApp(
+        theme: paperTheme(),
         home: Scaffold(
           body: SafeArea(
             child: Padding(
@@ -177,23 +185,14 @@ class BanduApp extends StatelessWidget {
     return WindowAppearanceHost(
       root: container ?? library.parent,
       child: MaterialApp(
-        title: '伴读 · 阅读实验室',
+        title: '伴读',
         debugShowCheckedModeBanner: false,
         themeAnimationDuration: Duration.zero,
         builder: (context, child) => Theme(
           data: WindowAppearance.of(context).theme(Theme.of(context)),
           child: DesktopWindowFrame(child: child!),
         ),
-        theme: ThemeData(
-          platform: platform,
-          fontFamily:
-              (platform ?? defaultTargetPlatform) == TargetPlatform.windows
-              ? 'Microsoft YaHei'
-              : null,
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff376756)),
-          scaffoldBackgroundColor: const Color(0xfff4f3ed),
-          useMaterial3: true,
-        ),
+        theme: paperTheme(platform: platform),
         navigatorObservers: [routes],
         home: ReaderHome(
           store: store,
@@ -250,6 +249,8 @@ class _ReaderHomeState extends State<ReaderHome>
   final _shelfKey = GlobalKey<ShelfViewState>();
   final _aiCoordinator = AiWorkCoordinator();
   late final ShelfRepository _shelfRepository;
+  late final GraphSource _graphSource;
+  int? _visibleTextOffset;
   ReadingOptions _reading = const ReadingOptions();
   EpubVisualPosition? _visualPosition;
   ReaderExperience _experience = const ReaderExperience();
@@ -278,6 +279,7 @@ class _ReaderHomeState extends State<ReaderHome>
   bool _autoRunning = false, _readingIdle = false, _interacting = false;
   int _autoViewportEpoch = 0;
   final _toolbarKey = GlobalKey();
+  final _shortReaderViewportKey = GlobalKey();
   final _readerRegionKey = GlobalKey();
   final _panelRegionKey = GlobalKey();
   late final AutoExplainTracker _autoTracker = AutoExplainTracker((range) {
@@ -334,6 +336,8 @@ class _ReaderHomeState extends State<ReaderHome>
   final _scopeSignal = ValueNotifier<int>(0);
   late final StreamSubscription<Set<int>> _sourceRemovalSubscription;
   int _readGeneration = 0;
+  int _bookNavigation = 0;
+  bool _returningToShelf = false;
   int get _readToken => _readGeneration;
   set _readToken(int value) {
     _readGeneration = value;
@@ -382,9 +386,11 @@ class _ReaderHomeState extends State<ReaderHome>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _aiRepository = AiRepository(widget.store);
+    _graphSource = GraphSource(widget.store, widget.library.parent);
     _shelfRepository = ShelfRepository(
       widget.store,
       widget.library.parent,
+      discardGraphCache: _graphSource.purge,
       beforePurge: () async {
         await waitForEpubImages();
         await waitForComicImages();
@@ -434,6 +440,9 @@ class _ReaderHomeState extends State<ReaderHome>
       requestFactory: widget.requestFactory,
     );
     _sourceRemovalSubscription = widget.store.sourceRemovals.listen((removed) {
+      for (final id in removed) {
+        unawaited(_graphSource.purge(id).catchError((Object _) {}));
+      }
       final book = _book;
       if (!mounted || book == null || !removed.contains(book.id)) {
         return;
@@ -938,6 +947,7 @@ class _ReaderHomeState extends State<ReaderHome>
 
   void _visibleChanged(int bookId, int revision, List<SourceRange> ranges) {
     if (_book?.id != bookId || _readerRevision != revision) return;
+    if (_book?.kind == 'text') _visibleTextOffset = _position;
     if (_visible.length == ranges.length &&
         List.generate(
           ranges.length,
@@ -1055,10 +1065,34 @@ class _ReaderHomeState extends State<ReaderHome>
   }
 
   List<Rect> _toolbarOcclusions() {
-    final box = _toolbarKey.currentContext?.findRenderObject();
-    return box is RenderBox && box.hasSize
-        ? [box.localToGlobal(Offset.zero) & box.size]
-        : const [];
+    Rect? boundsOf(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+
+    final viewport = boundsOf(_shortReaderViewportKey);
+    final region = viewport == null ? null : boundsOf(_readerRegionKey);
+    final toolbar = _experience.toolbarFloating ? boundsOf(_toolbarKey) : null;
+    return [
+      ?toolbar,
+      if (region != null && viewport != null) ...[
+        if (region.top < viewport.top)
+          Rect.fromLTRB(
+            region.left,
+            region.top,
+            region.right,
+            math.min(region.bottom, viewport.top),
+          ),
+        if (region.bottom > viewport.bottom)
+          Rect.fromLTRB(
+            region.left,
+            math.max(region.top, viewport.bottom),
+            region.right,
+            region.bottom,
+          ),
+      ],
+    ];
   }
 
   Future<void> _saveExperience() async {
@@ -1073,14 +1107,14 @@ class _ReaderHomeState extends State<ReaderHome>
 
   Future<void> _interactionSettings() async {
     final book = _book;
-    if (book == null) return;
+    if (book == null || _loading) return;
     final wasEnabled = _experience.autoEnabled;
     final result = await Navigator.push<ReaderExperience>(
       context,
       MaterialPageRoute(
         builder: (_) => ReaderInteractionSettings(
           initial: _experience,
-          supportsAi: ['text', 'pdf'].contains(book.kind),
+          supportsAi: _textAi,
           supportsTextPaging: book.kind == 'text',
         ),
       ),
@@ -1154,6 +1188,7 @@ class _ReaderHomeState extends State<ReaderHome>
     _ai.removeListener(_aiChanged);
     _ai.dispose();
     _analysis.dispose();
+    unawaited(_graphSource.close());
     _reports.dispose();
     _ideaSession.removeListener(_aiChanged);
     _ideaSession.dispose();
@@ -1353,6 +1388,7 @@ class _ReaderHomeState extends State<ReaderHome>
   }
 
   Future<void> _import({int? updateBookId, List<String>? droppedPaths}) async {
+    final navigation = _bookNavigation;
     if (_busy || _libraryBusy) return;
     // Explorer keeps keyboard focus while dropping into an inactive window.
     // Only this explicit Windows drop accepts that state; normal imports and
@@ -1535,9 +1571,12 @@ class _ReaderHomeState extends State<ReaderHome>
       }
     }
     if (!mounted) return;
-    if (_book != null) {
-      final version = await widget.store.bookVersion(_book!.id);
-      if (mounted) setState(() => _bookVersion = version);
+    final currentBook = _book;
+    if (currentBook != null) {
+      final version = await widget.store.bookVersion(currentBook.id);
+      if (mounted && _book?.id == currentBook.id) {
+        setState(() => _bookVersion = version);
+      }
     }
     if (!mounted) return;
     for (final result in results) {
@@ -1564,7 +1603,9 @@ class _ReaderHomeState extends State<ReaderHome>
           result.status == BookImportStatus.existing) {
         if (result.notice.isNotEmpty) setState(() => _error = result.notice);
         final entry = await _shelfRepository.byId(result.bookId!);
-        if (mounted && entry != null) await _open(entry.book);
+        if (mounted && entry != null && navigation == _bookNavigation) {
+          await _open(entry.book);
+        }
       } else if (result.error.isNotEmpty) {
         setState(() => _error = result.error);
       }
@@ -1572,6 +1613,7 @@ class _ReaderHomeState extends State<ReaderHome>
   }
 
   Future<void> _importFolder() async {
+    final navigation = _bookNavigation;
     if (_busy || _libraryBusy) return;
     setState(() {
       _busy = true;
@@ -1631,7 +1673,9 @@ class _ReaderHomeState extends State<ReaderHome>
         (result?.status == BookImportStatus.imported ||
             result?.status == BookImportStatus.existing)) {
       final entry = await _shelfRepository.byId(result!.bookId!);
-      if (mounted && entry != null) await _open(entry.book);
+      if (mounted && entry != null && navigation == _bookNavigation) {
+        await _open(entry.book);
+      }
     }
   }
 
@@ -1660,6 +1704,7 @@ class _ReaderHomeState extends State<ReaderHome>
   }
 
   Future<void> _ingest(String name, Stream<List<int>> source) async {
+    final navigation = _bookNavigation;
     setState(() {
       _busy = true;
       _error = null;
@@ -1706,7 +1751,9 @@ class _ReaderHomeState extends State<ReaderHome>
                 result?.status == BookImportStatus.existing) &&
             mounted) {
           final entry = await _shelfRepository.byId(result!.bookId!);
-          if (mounted && entry != null) await _open(entry.book);
+          if (mounted && entry != null && navigation == _bookNavigation) {
+            await _open(entry.book);
+          }
         }
       }
     }
@@ -1718,7 +1765,10 @@ class _ReaderHomeState extends State<ReaderHome>
     int? initialChapterOrdinal,
   }) async {
     if (_busy || _libraryBusy) return;
-    if (await widget.store.sourceRemoved(book.id)) {
+    final navigation = ++_bookNavigation;
+    final removed = await widget.store.sourceRemoved(book.id);
+    if (!mounted || navigation != _bookNavigation) return;
+    if (removed) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('此旧原文已手动清理；原有引用保留，请在版本列表选择可用版本。')),
@@ -1733,7 +1783,7 @@ class _ReaderHomeState extends State<ReaderHome>
     _job?.cancel();
     _positionTimer?.cancel();
     await _persistPosition();
-    if (!mounted) return;
+    if (!mounted || navigation != _bookNavigation) return;
     final token = ++_readToken;
     _pdfKey = GlobalKey<PdfSurfaceState>();
     _clearNavigationHighlight();
@@ -1965,7 +2015,19 @@ class _ReaderHomeState extends State<ReaderHome>
       final anchor = _pdfKey.currentState?.currentPosition ?? _pdfAnchor;
       final page = anchor.page, session = _visitSession;
       try {
-        await _shelfRepository.savePdfAnchor(book!.id, anchor);
+        final captured = _pdfAnchor;
+        final sameViewport =
+            anchor.page == captured.page &&
+            anchor.fraction == captured.fraction &&
+            anchor.xFraction == captured.xFraction &&
+            anchor.zoomRatio == captured.zoomRatio;
+        await _shelfRepository.savePdfAnchor(
+          book!.id,
+          anchor,
+          visibleEnd: sameViewport && _visible.isNotEmpty
+              ? _visible.last.end
+              : null,
+        );
         if (session.isNotEmpty) {
           await widget.store.recordReadingVisit(book.id, session, page);
         }
@@ -1999,13 +2061,21 @@ class _ReaderHomeState extends State<ReaderHome>
       chapterOrdinal: _chapter?.ordinal,
     );
     final visual = _visualPosition;
+    final viewportEnd =
+        _visibleTextOffset == state.offset && _visible.isNotEmpty
+        ? _visible.last.end
+        : state.offset;
     final session = _visitSession;
     final recordVisit =
         session.isNotEmpty && _window!.blocks.isNotEmpty && !_loading;
     try {
       await widget.store.transaction(() async {
         await widget.store.saveReadingState(book.id, state);
-        await _shelfRepository.saveEpubVisualPosition(book.id, visual);
+        await _shelfRepository.saveEpubVisualPosition(
+          book.id,
+          visual,
+          viewport: (offset: state.offset, end: viewportEnd),
+        );
         if (recordVisit) {
           await widget.store.recordReadingVisit(
             book.id,
@@ -3137,7 +3207,8 @@ class _ReaderHomeState extends State<ReaderHome>
       );
 
   Future<void> _companionSettings() async {
-    final bookId = _book!.id;
+    final bookId = _book?.id;
+    if (bookId == null || !_textAi || _loading) return;
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
@@ -3203,6 +3274,103 @@ class _ReaderHomeState extends State<ReaderHome>
       return false;
     }
   }
+
+  ValueNotifier<Record>? _openSettingsState;
+  Record get _settingsSnapshot => (
+    _book?.id,
+    _book?.title,
+    _book?.kind,
+    _textAi,
+    _loading,
+    _window != null,
+    _busy || _libraryBusy,
+  );
+
+  Future<void> _settingsIndex() async {
+    if (_openSettingsState != null) return;
+    final changes = ValueNotifier(_settingsSnapshot);
+    _openSettingsState = changes;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => ListenableBuilder(
+        listenable: changes,
+        builder: (_, _) => _settingsContents(),
+      ),
+    );
+    try {
+      await Navigator.of(context).push(route);
+      await route.completed;
+    } finally {
+      _openSettingsState = null;
+      changes.dispose();
+    }
+  }
+
+  Widget _settingsContents() => SettingsIndexPage(
+    bookTitle: _book?.title,
+    groups: [
+      if (_book != null)
+        SettingsGroup('本书阅读', Icons.auto_stories_outlined, [
+          if (_book!.kind == 'text')
+            SettingsItem(
+              '阅读排版',
+              '字体、配色、段落与页边距',
+              _window == null || _loading ? null : _readingPreferences,
+            ),
+          if (_book!.kind == 'pdf')
+            SettingsItem(
+              'PDF 阅读设置',
+              '连续滚动、单页翻页与页面缩放',
+              _loading ? null : _pdfSettings,
+            ),
+          if (_book!.kind == 'comic')
+            SettingsItem(
+              '漫画阅读设置',
+              '单双页、图片顺序与阅读方向',
+              _loading ? null : _comicSettings,
+            ),
+          SettingsItem(
+            _book!.kind == 'text'
+                ? '翻页与工具栏'
+                : _textAi
+                ? '工具栏与伴读面板'
+                : '阅读栏与工具栏',
+            _book!.kind == 'text'
+                ? (_textAi ? '翻页方式、工具栏位置与自动伴读' : '翻页方式与工具栏位置')
+                : _textAi
+                ? '面板位置、工具栏与自动解释'
+                : '收起阅读栏，调整悬浮工具栏的位置',
+            _loading ? null : _interactionSettings,
+          ),
+          if (_textAi)
+            SettingsItem(
+              '解读与防剧透',
+              '选择可引用的原文、回答语气与模型接口',
+              _loading ? null : _companionSettings,
+            ),
+        ]),
+      SettingsGroup('外观与操作', Icons.tune_outlined, [
+        if (Theme.of(context).platform == TargetPlatform.windows)
+          SettingsItem(
+            '窗口透明度',
+            '分别调整窗口背景与文字的透明度',
+            () => showWindowAppearanceSettings(context),
+          ),
+        SettingsItem(
+          '书架快捷键',
+          '设置拖动书籍时切换摆放姿态的按键',
+          _busy || _libraryBusy ? null : _shelfSettings,
+        ),
+      ]),
+      SettingsGroup('接口与用量', Icons.hub_outlined, [
+        SettingsItem('API 池', '添加模型接口、管理密钥和默认模型', _apiPool),
+        SettingsItem('AI 用量', '查看请求记录、token 用量与费用估算', _usage),
+      ]),
+      SettingsGroup('书库数据', Icons.inventory_2_outlined, [
+        SettingsItem('存储与备份', '查看空间占用、导出备份或恢复书库', _maintenance),
+        SettingsItem('回收站', '查看、恢复或彻底删除移出的书', _recycleBin),
+      ]),
+    ],
+  );
 
   Future<void> _shelfSettings() async {
     if (_busy || _libraryBusy) return;
@@ -3472,180 +3640,230 @@ class _ReaderHomeState extends State<ReaderHome>
 
   @override
   Widget build(BuildContext context) {
+    // The index is a separate route. Refresh its controls when an import or
+    // book load finishes behind it, without rebuilding for reading progress.
+    final changes = _openSettingsState;
+    if (changes != null && changes.value != _settingsSnapshot) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(changes, _openSettingsState)) {
+          changes.value = _settingsSnapshot;
+        }
+      });
+    }
     final palette = _palette;
     _syncSystemUi();
     return Theme(
       data: palette.theme,
-      child: ReadingCanvasBackground(child: _buildScaffold()),
+      child: ReadingCanvasBackground(
+        child: _shelfRailVisible
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LibraryRail(
+                    onIdeas: () => _ideaLibrary(allBooks: true),
+                    onHistory: _readingHistory,
+                    onSettings: _settingsIndex,
+                  ),
+                  Expanded(child: _buildScaffold()),
+                ],
+              )
+            : _book == null
+            ? _buildScaffold()
+            : CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.arrowLeft,
+                    alt: true,
+                  ): () =>
+                      unawaited(_returnToShelf()),
+                },
+                child: Focus(
+                  autofocus: true,
+                  skipTraversal: true,
+                  child: _buildScaffold(),
+                ),
+              ),
+      ),
     );
   }
 
+  double get _navigationWidth =>
+      MediaQuery.sizeOf(context).width /
+      math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
+
+  bool get _shelfRailVisible =>
+      _book == null &&
+      _navigationWidth >= 1080 &&
+      MediaQuery.sizeOf(context).height >= 450;
+
+  Future<void> _returnToShelf() async {
+    if (_book == null || _returningToShelf || !_routeVisible) return;
+    _returningToShelf = true;
+    final navigation = ++_bookNavigation;
+    ++_readToken;
+    _pauseAuto();
+    _job?.cancel();
+    _positionTimer?.cancel();
+    try {
+      await _persistPosition();
+      if (!mounted || navigation != _bookNavigation) return;
+      _clearNavigationHighlight();
+      setState(() {
+        _book = null;
+        _bookVersion = null;
+        _navigationReturns.clear();
+        _window = null;
+        _selection = null;
+        _rangeAnchor = null;
+        _visible = const [];
+        _loading = false;
+        _visitSession = '';
+      });
+    } finally {
+      _returningToShelf = false;
+    }
+  }
+
+  List<Widget> _libraryActions() => [
+    if (!_shelfRailVisible && _navigationWidth >= 620)
+      IconButton(
+        tooltip: '设置',
+        onPressed: _settingsIndex,
+        icon: const Icon(Icons.settings_outlined),
+      ),
+    if (_shelfRailVisible)
+      IconButton(
+        tooltip: '导入图片文件夹',
+        icon: const Icon(Icons.create_new_folder_outlined),
+        onPressed: _busy || _libraryBusy ? null : _importFolder,
+      )
+    else
+      PopupMenuButton<String>(
+        tooltip: '更多',
+        onSelected: (value) => switch (value) {
+          'settings' => _settingsIndex(),
+          'analysis' => _analysisPage(),
+          'bookChat' => _bookChat(),
+          'reports' => _reportsPage(),
+          'comicFolder' => _importFolder(),
+          'search' => _textSearch(),
+          'chapterRules' => _chapterRules(),
+          'chapterEdit' => _editChapters(),
+          'filters' => _textFilters(),
+          'marks' => _readingMarks(),
+          'pageBookmarks' => _pageBookmarks(),
+          'addPageBookmark' => _addPageBookmark(),
+          'bookmark' => _addReadingMark('bookmark'),
+          'readingHistory' => _readingHistory(),
+          'progress' => _progressJump(),
+          'sourceVersions' => _versionsPage(),
+          'matchSource' => _matchSource(),
+          _ => throw StateError('未知菜单项'),
+        },
+        itemBuilder: (_) => [
+          if (_textAi) ...[
+            const PopupMenuItem(value: 'search', child: Text('本书文本查找')),
+            if (_book!.kind == 'text' && _book!.units > 0)
+              const PopupMenuItem(value: 'progress', child: Text('跳转阅读进度')),
+            const PopupMenuItem(value: 'bookmark', child: Text('添加书签')),
+            const PopupMenuItem(value: 'marks', child: Text('书签、划线与笔记')),
+          ],
+          if (['pdf', 'comic'].contains(_book?.kind)) ...[
+            const PopupMenuItem(value: 'addPageBookmark', child: Text('添加页书签')),
+            const PopupMenuItem(value: 'pageBookmarks', child: Text('本书页书签')),
+          ],
+          if (_book != null) ...[
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'sourceVersions', child: Text('原文版本')),
+            if (_bookVersion?.isCurrent == false && _book!.kind == 'text')
+              PopupMenuItem(
+                value: 'matchSource',
+                enabled: _selection != null && !_busy,
+                child: const Text('核对选文在新版的位置'),
+              ),
+            if (_book!.kind == 'text' &&
+                !_book!.path.toLowerCase().endsWith('.epub'))
+              const PopupMenuItem(value: 'chapterRules', child: Text('本书章节规则')),
+            if (_book!.kind == 'text')
+              const PopupMenuItem(value: 'chapterEdit', child: Text('手动编辑目录')),
+            if (_textAi)
+              const PopupMenuItem(value: 'filters', child: Text('本书过滤库')),
+          ],
+          if (_textAi) ...[
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'bookChat', child: Text('整书聊天')),
+            const PopupMenuItem(value: 'reports', child: Text('深度拆书报告')),
+            const PopupMenuItem(value: 'analysis', child: Text('本书小说解析')),
+          ],
+          if (_book != null) const PopupMenuDivider(),
+          if (!_shelfRailVisible)
+            const PopupMenuItem(value: 'readingHistory', child: Text('阅读历史')),
+          const PopupMenuItem(value: 'comicFolder', child: Text('导入图片文件夹')),
+          if (!_shelfRailVisible && _navigationWidth < 620)
+            const PopupMenuItem(value: 'settings', child: Text('设置')),
+        ],
+      ),
+    if (!_shelfRailVisible && _navigationWidth >= 520)
+      TextButton.icon(
+        key: const ValueKey('global-idea-library'),
+        onPressed: () => _ideaLibrary(allBooks: true),
+        icon: const Icon(Icons.lightbulb_outline),
+        label: const Text('总灵感库'),
+      )
+    else if (!_shelfRailVisible)
+      IconButton(
+        key: const ValueKey('global-idea-library'),
+        tooltip: '总灵感库',
+        onPressed: () => _ideaLibrary(allBooks: true),
+        icon: const Icon(Icons.lightbulb_outline),
+      ),
+    if (_navigationWidth < 440)
+      IconButton.filled(
+        tooltip: '导入书籍',
+        icon: const Icon(Icons.add),
+        onPressed: _busy || _libraryBusy ? null : _import,
+      )
+    else
+      Padding(
+        padding: EdgeInsets.only(right: _book == null ? 0 : 16),
+        child: FilledButton.icon(
+          onPressed: _busy || _libraryBusy ? null : _import,
+          icon: const Icon(Icons.add),
+          label: Text(_navigationWidth >= 520 ? '导入书籍' : '导入'),
+        ),
+      ),
+  ];
+
   Widget _buildScaffold() => Scaffold(
-    appBar: _book != null && _experience.chromeHidden
+    backgroundColor: _book?.kind == 'text'
+        ? _palette.theme.colorScheme.surface
+        : null,
+    appBar: _book == null || _experience.chromeHidden
         ? null
         : AppBar(
-            title: const Text(
-              '伴读',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            automaticallyImplyLeading: false,
+            titleSpacing: 8,
+            title: Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                key: const ValueKey('reader-back-to-library'),
+                tooltip: '返回书架',
+                onPressed: _returnToShelf,
+                icon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.arrow_back, size: 21),
+                    if (_navigationWidth >= 380) ...[
+                      const SizedBox(width: 8),
+                      Text('返回书架', style: _palette.theme.textTheme.titleSmall),
+                    ],
+                  ],
+                ),
+              ),
             ),
             backgroundColor: _palette.chrome,
             systemOverlayStyle: _palette.systemStyle,
-            actions: [
-              PopupMenuButton<String>(
-                tooltip: '更多',
-                onSelected: (value) => switch (value) {
-                  'api' => _apiPool(),
-                  'usage' => _usage(),
-                  'settings' => _shelfSettings(),
-                  'appearance' => showWindowAppearanceSettings(context),
-                  'analysis' => _analysisPage(),
-                  'bookChat' => _bookChat(),
-                  'reports' => _reportsPage(),
-                  'comicFolder' => _importFolder(),
-                  'trash' => _recycleBin(),
-                  'search' => _textSearch(),
-                  'chapterRules' => _chapterRules(),
-                  'chapterEdit' => _editChapters(),
-                  'filters' => _textFilters(),
-                  'marks' => _readingMarks(),
-                  'pageBookmarks' => _pageBookmarks(),
-                  'addPageBookmark' => _addPageBookmark(),
-                  'bookmark' => _addReadingMark('bookmark'),
-                  'readingHistory' => _readingHistory(),
-                  'progress' => _progressJump(),
-                  'sourceVersions' => _versionsPage(),
-                  'matchSource' => _matchSource(),
-                  _ => _maintenance(),
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'comicFolder',
-                    child: Text('导入图片文件夹'),
-                  ),
-                  const PopupMenuItem(value: 'api', child: Text('API 池')),
-                  const PopupMenuItem(value: 'usage', child: Text('AI 用量')),
-                  const PopupMenuItem(value: 'settings', child: Text('设置')),
-                  if (Theme.of(context).platform == TargetPlatform.windows)
-                    const PopupMenuItem(
-                      value: 'appearance',
-                      child: Text('窗口透明度'),
-                    ),
-                  if (_book != null)
-                    const PopupMenuItem(
-                      value: 'sourceVersions',
-                      child: Text('原文版本'),
-                    ),
-                  if (_bookVersion?.isCurrent == false && _book?.kind == 'text')
-                    PopupMenuItem(
-                      value: 'matchSource',
-                      enabled: _selection != null && !_busy,
-                      child: const Text('核对选文在新版的位置'),
-                    ),
-                  const PopupMenuItem(value: 'trash', child: Text('回收站')),
-                  const PopupMenuItem(value: 'storage', child: Text('存储与备份')),
-                  const PopupMenuItem(
-                    value: 'readingHistory',
-                    child: Text('阅读历史'),
-                  ),
-                  if (_book != null &&
-                      ['pdf', 'comic'].contains(_book!.kind)) ...[
-                    const PopupMenuItem(
-                      value: 'addPageBookmark',
-                      child: Text('添加页书签'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'pageBookmarks',
-                      child: Text('本书页书签'),
-                    ),
-                  ],
-                  if (_textAi)
-                    const PopupMenuItem(value: 'bookChat', child: Text('整书聊天')),
-                  if (_textAi)
-                    const PopupMenuItem(
-                      value: 'reports',
-                      child: Text('深度拆书报告'),
-                    ),
-                  if (_textAi)
-                    const PopupMenuItem(
-                      value: 'analysis',
-                      child: Text('本书小说解析'),
-                    ),
-                  if (_textAi)
-                    const PopupMenuItem(value: 'search', child: Text('本书文本查找')),
-                  if (_textAi)
-                    const PopupMenuItem(value: 'filters', child: Text('本书过滤库')),
-                  if (_textAi) ...[
-                    const PopupMenuItem(value: 'bookmark', child: Text('添加书签')),
-                    const PopupMenuItem(
-                      value: 'marks',
-                      child: Text('书签、划线与笔记'),
-                    ),
-                    if (_book!.kind == 'text' && _book!.units > 0)
-                      const PopupMenuItem(
-                        value: 'progress',
-                        child: Text('跳转阅读进度'),
-                      ),
-                  ],
-                  if (_book?.kind == 'text' &&
-                      !_book!.path.toLowerCase().endsWith('.epub'))
-                    const PopupMenuItem(
-                      value: 'chapterRules',
-                      child: Text('本书章节规则'),
-                    ),
-                  if (_book?.kind == 'text')
-                    const PopupMenuItem(
-                      value: 'chapterEdit',
-                      child: Text('手动编辑目录'),
-                    ),
-                ],
-              ),
-              if (MediaQuery.sizeOf(context).width >= 520)
-                TextButton.icon(
-                  key: const ValueKey('global-idea-library'),
-                  onPressed: () => _ideaLibrary(allBooks: true),
-                  icon: const Icon(Icons.lightbulb_outline),
-                  label: const Text('总灵感库'),
-                )
-              else
-                IconButton(
-                  key: const ValueKey('global-idea-library'),
-                  tooltip: '总灵感库',
-                  onPressed: () => _ideaLibrary(allBooks: true),
-                  icon: const Icon(Icons.lightbulb_outline),
-                ),
-              if (_book != null)
-                IconButton(
-                  tooltip: '返回书架',
-                  onPressed: () async {
-                    _pauseAuto();
-                    _job?.cancel();
-                    _positionTimer?.cancel();
-                    await _persistPosition();
-                    if (!mounted) return;
-                    _readToken++;
-                    _clearNavigationHighlight();
-                    setState(() {
-                      _book = null;
-                      _navigationReturns.clear();
-                      _window = null;
-                      _selection = null;
-                      _rangeAnchor = null;
-                      _visible = const [];
-                    });
-                  },
-                  icon: const Icon(Icons.grid_view_rounded),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: FilledButton.icon(
-                  onPressed: _busy || _libraryBusy ? null : _import,
-                  icon: const Icon(Icons.add),
-                  label: Text(
-                    MediaQuery.sizeOf(context).width >= 520 ? '导入书籍' : '导入',
-                  ),
-                ),
-              ),
-            ],
+            actions: _libraryActions(),
           ),
     body: SafeArea(
       top: _book != null && _experience.chromeHidden,
@@ -3720,11 +3938,28 @@ class _ReaderHomeState extends State<ReaderHome>
     ),
   );
 
+  RelationshipGraphController _relationshipGraph(BookEntry book) =>
+      RelationshipGraphController(
+        repository: _aiRepository,
+        vault: _vault,
+        coordinator: _aiCoordinator,
+        source: _graphSource,
+        bookId: book.id,
+        readCeiling: () => _shelfRepository.graphReadCeiling(book),
+        requestFactory: widget.requestFactory,
+      );
+
   Widget _shelf() => ShelfFileDrop(
     enabled: !_busy && !_libraryBusy && (_foreground || Platform.isWindows),
     onPaths: (paths) => _import(droppedPaths: paths),
     child: ShelfView(
       key: _shelfKey,
+      relationshipGraph: _relationshipGraph,
+      headerActions: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: _libraryActions(),
+      ),
       repository: _shelfRepository,
       onOpen: _open,
       canMutate: _canManage,
@@ -3778,8 +4013,7 @@ class _ReaderHomeState extends State<ReaderHome>
       toolbarColor: _palette.toolbar,
       dividerColor: _palette.divider,
       showPanel: false,
-      // The comic column already reserves 64px below ComicSurface for this
-      // toolbar. An extra footer inset would lift it onto the page controls.
+      // A floating toolbar has its own clearance below the comic page turns.
       reader: Column(
         children: [
           if (!_experience.chromeHidden)
@@ -3788,11 +4022,7 @@ class _ReaderHomeState extends State<ReaderHome>
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      book.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: BookRunningTitle(title: book.title, location: '漫画'),
                   ),
                   IconButton(
                     tooltip: '漫画阅读设置',
@@ -3847,7 +4077,7 @@ class _ReaderHomeState extends State<ReaderHome>
                     },
                   ),
           ),
-          const SizedBox(height: 64),
+          if (_experience.toolbarFloating) const SizedBox(height: 64),
         ],
       ),
       panel: const SizedBox.shrink(),
@@ -3855,10 +4085,9 @@ class _ReaderHomeState extends State<ReaderHome>
         children: [
           _chromeToggle(),
           Expanded(
-            child: TextButton(
+            child: IdeaActionButton(
               key: const ValueKey('book-ideas'),
               onPressed: () => _ideaCompose(),
-              child: const IdeaLabel(),
             ),
           ),
         ],
@@ -3873,30 +4102,40 @@ class _ReaderHomeState extends State<ReaderHome>
 
   Widget _readerActionHeading({
     required Widget title,
-    required List<Widget> actions,
+    required List<IconButton> actions,
   }) => LayoutBuilder(
-    builder: (context, bounds) => bounds.maxWidth < 280
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              title,
-              Wrap(children: actions),
-            ],
-          )
-        : Row(
-            children: [
-              Expanded(child: title),
-              ...actions,
-            ],
-          ),
+    builder: (context, bounds) {
+      final titleRoom = MediaQuery.textScalerOf(context).scale(96);
+      final compact = bounds.maxWidth < actions.length * 40 + titleRoom;
+      return Row(
+        children: [
+          Expanded(child: title),
+          if (!compact)
+            ...actions
+          else
+            PopupMenuButton<VoidCallback>(
+              tooltip: '查看操作',
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                for (final action in actions)
+                  PopupMenuItem(
+                    key: action.key,
+                    enabled: action.onPressed != null,
+                    value: action.onPressed,
+                    child: Text(action.tooltip!),
+                  ),
+              ],
+            ),
+        ],
+      );
+    },
   );
 
   Widget _reader() => _book!.kind == 'comic'
       ? _comicReader()
-      : LayoutBuilder(
-          builder: (context, size) {
+      : Builder(
+          builder: (context) {
             final bookId = _book!.id, revision = _readerRevision;
-            final compact = size.maxWidth < 850;
             final reader = Column(
               children: [
                 if (!_experience.chromeHidden)
@@ -3906,11 +4145,13 @@ class _ReaderHomeState extends State<ReaderHome>
                       vertical: 8,
                     ),
                     child: _readerActionHeading(
-                      title: Text(
-                        _book!.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      title: BookRunningTitle(
+                        title: _book!.title,
+                        location: _book!.kind == 'pdf'
+                            ? 'PDF 文档'
+                            : _chapter == null
+                            ? '正文'
+                            : '第 ${_chapter!.ordinal + 1} 节',
                       ),
                       actions: [
                         IconButton(
@@ -4090,6 +4331,8 @@ class _ReaderHomeState extends State<ReaderHome>
                             _experience.panelFraction,
                             _experience.panelExpanded,
                             _experience.chromeHidden,
+                            _experience.toolbarFloating,
+                            _experience.toolbarCollapsed,
                           ),
                           occlusions: _toolbarOcclusions,
                           onReadingActive: (active) {
@@ -4123,38 +4366,37 @@ class _ReaderHomeState extends State<ReaderHome>
                     _window!.blocks.isNotEmpty &&
                     (_book!.kind != 'text' ||
                         _experience.readingMode != 'paged'))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: '上一章',
-                          onPressed: _loading || _previousChapter == null
-                              ? null
-                              : () => _changeChapter(_previousChapter!),
-                          icon: const Icon(Icons.chevron_left),
+                  ReaderFolio(
+                    children: [
+                      IconButton(
+                        tooltip: '上一章',
+                        onPressed: _loading || _previousChapter == null
+                            ? null
+                            : () => _changeChapter(_previousChapter!),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(
+                        child: Text(
+                          _reading.hideUnreadTitles
+                              ? '第 ${(_chapter?.ordinal ?? 0) + 1} 节'
+                              : _chapter?.title ?? '正文',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                         ),
-                        Expanded(
-                          child: Text(
-                            _chapter?.title ?? '正文',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: '下一章',
-                          onPressed: _loading || _nextChapter == null
-                              ? null
-                              : () => _changeChapter(_nextChapter!),
-                          icon: const Icon(Icons.chevron_right),
-                        ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        tooltip: '下一章',
+                        onPressed: _loading || _nextChapter == null
+                            ? null
+                            : () => _changeChapter(_nextChapter!),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
                   ),
               ],
             );
-            final panel = _panel(compact);
+            final panel = _panel();
             return ReaderWorkspace(
               value: _experience,
               toolbarBottomInset: _experience.chromeHidden
@@ -4167,8 +4409,14 @@ class _ReaderHomeState extends State<ReaderHome>
               toolbar: _toolbar(),
               collapsedToolbar: _collapsedToolbar(),
               toolbarKey: _toolbarKey,
+              shortViewportKey: _shortReaderViewportKey,
               onChange: _workspaceChanged,
               onInteraction: (active) {
+                if (!mounted ||
+                    (active &&
+                        (_book?.id != bookId || _readerRevision != revision))) {
+                  return;
+                }
                 setState(() {
                   _interacting = active;
                   _selection = null;
@@ -4182,7 +4430,7 @@ class _ReaderHomeState extends State<ReaderHome>
           },
         );
 
-  Widget _panel(bool compact) => Material(
+  Widget _panel() => Material(
     key: const ValueKey('reader-companion-panel'),
     color: _palette.panel,
     child: Column(
@@ -4190,19 +4438,15 @@ class _ReaderHomeState extends State<ReaderHome>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: _readerActionHeading(
-            title: const Row(
-              children: [
-                Icon(Icons.auto_awesome_outlined, size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '伴读',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
+            title: const Text(
+              '伴读',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'SimSun',
+                fontWeight: FontWeight.w600,
+                fontSize: 20,
+              ),
             ),
             actions: [
               IconButton(
@@ -4264,6 +4508,7 @@ class _ReaderHomeState extends State<ReaderHome>
             ],
           ),
         ),
+        const Divider(height: 1),
         if (_experience.autoEnabled && _textAi)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -4291,7 +4536,7 @@ class _ReaderHomeState extends State<ReaderHome>
                 },
                 child: SingleChildScrollView(
                   controller: _panelScroll,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 64),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 64),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -4317,17 +4562,14 @@ class _ReaderHomeState extends State<ReaderHome>
                         ),
                       ],
                       if (_selection != null) ...[
-                        Text(
-                          '原文 [${_selection!.start}, ${_selection!.end})',
-                          style: _palette.theme.textTheme.labelMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _selection!.displayText.length > 1200
+                        MarginQuote(
+                          sourceLocation:
+                              '原文位置 [${_selection!.start}, ${_selection!.end})',
+                          text: _selection!.displayText.length > 1200
                               ? '${_selection!.displayText.substring(0, 1200)}…'
                               : _selection!.displayText,
-                          style: const TextStyle(height: 1.6),
                         ),
+                        const SizedBox(height: 6),
                         Wrap(
                           spacing: 8,
                           children: [
@@ -4387,14 +4629,24 @@ class _ReaderHomeState extends State<ReaderHome>
                               ),
                           ],
                         ),
-                      ] else
+                      ] else if (!_showLive ||
+                          _ai.current?.source.bookId != _book?.id)
                         Text(
                           _book?.kind == 'pdf'
-                              ? 'PDF 保留原排版。带文字层的页面可选文或解释当前内容；扫描页只阅读，不做 OCR。过滤仅对 AI 文字生效。'
+                              ? '在 PDF 中选中文字即可解读。扫描页可直接阅读，暂不支持文字识别。文本过滤仅用于伴读。'
                               : _book?.kind == 'text' && _book!.units == 0
-                              ? '此 EPUB 只有图片，可按章节阅读和保存位置。没有可供 AI 解释的文字，不做 OCR；仍可在“欸☝️🤓”记下自己的想法。'
-                              : '可直接点击“解释当前内容”。\n也可在正文拖动或长按选文，再点“解释选文”。',
+                              ? '这本书由图片组成。可按章节阅读，也可以用工具条记录灵感。'
+                              : '拖动选中一段原文，再点「解释选文」。也可以直接解读当前页。',
                           style: const TextStyle(height: 1.7),
+                        ),
+                      if (_textAi && !_showLive && _selection == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: OutlinedButton.icon(
+                            onPressed: _bookChat,
+                            icon: const Icon(Icons.forum_outlined, size: 16),
+                            label: const Text('聊聊这本书'),
+                          ),
                         ),
                       if (_showLive &&
                           _ai.current?.source.bookId == _book?.id &&
@@ -4486,7 +4738,8 @@ class _ReaderHomeState extends State<ReaderHome>
         value.panelSide != _experience.panelSide ||
         value.panelFraction != _experience.panelFraction ||
         value.chromeHidden != _experience.chromeHidden ||
-        value.toolbarCollapsed != _experience.toolbarCollapsed;
+        value.toolbarCollapsed != _experience.toolbarCollapsed ||
+        value.toolbarFloating != _experience.toolbarFloating;
     setState(() {
       _experience = value;
       if (geometry) {
@@ -4501,6 +4754,17 @@ class _ReaderHomeState extends State<ReaderHome>
 
   Widget _collapsedToolbar({bool comic = false}) => Row(
     children: [
+      if (_experience.chromeHidden)
+        IconButton(
+          tooltip: '返回书架',
+          onPressed: _returnToShelf,
+          style: IconButton.styleFrom(
+            minimumSize: const Size(32, 36),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: const Icon(Icons.arrow_back, size: 20),
+        ),
       _chromeToggle(),
       if (!comic)
         IconButton(
@@ -4524,22 +4788,22 @@ class _ReaderHomeState extends State<ReaderHome>
             size: 20,
           ),
         ),
-      IconButton(
-        key: const ValueKey('book-ideas'),
-        tooltip: '记录灵感',
-        style: IconButton.styleFrom(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      Expanded(
+        child: IdeaActionButton(
+          key: const ValueKey('book-ideas'),
+          onPressed: () => _ideaCompose(),
         ),
-        constraints: const BoxConstraints.tightFor(width: 38, height: 44),
-        padding: EdgeInsets.zero,
-        onPressed: () => _ideaCompose(),
-        icon: const IdeaLabel(),
       ),
     ],
   );
 
   Widget _chromeToggle() => IconButton(
     key: const ValueKey('toggle-reading-chrome'),
+    style: IconButton.styleFrom(
+      minimumSize: const Size(32, 36),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
     tooltip: _experience.chromeHidden ? '展开阅读栏' : '收起阅读栏',
     onPressed: _loading ? null : _toggleChrome,
     icon: Icon(
@@ -4547,70 +4811,116 @@ class _ReaderHomeState extends State<ReaderHome>
     ),
   );
 
-  Widget _toolbar() => Row(
-    children: [
-      _chromeToggle(),
-      if (_experience.autoEnabled && _textAi)
-        IconButton(
-          constraints: const BoxConstraints.tightFor(width: 32, height: 40),
-          padding: EdgeInsets.zero,
-          tooltip: _autoRunning ? '暂停自动伴读' : '继续自动伴读',
-          onPressed: () {
-            if (_autoRunning) {
-              _pauseAuto();
-            } else {
-              _autoTracker.resume();
-              setState(() => _autoRunning = true);
-              _updateAuto();
-            }
-          },
-          icon: Icon(
-            _autoRunning
-                ? Icons.pause_circle_outline
-                : Icons.play_circle_outline,
-            size: 23,
+  Widget _toolbar() => LayoutBuilder(
+    builder: (context, bounds) {
+      final largeText = MediaQuery.textScalerOf(context).scale(12) > 15;
+      if (bounds.maxWidth < 245 || largeText) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _chromeToggle(),
+            IconButton(
+              onPressed: _selectedExplanationAction,
+              tooltip: _ai.busy ? '停止生成' : '解释选文',
+              icon: Icon(_ai.busy ? Icons.stop_circle_outlined : Icons.subject),
+            ),
+            PopupMenuButton<VoidCallback>(
+              tooltip: '更多阅读操作',
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: const ValueKey('explain-visible'),
+                  enabled: !_ai.busy && _textReady,
+                  value: () => _explain(currentScreen: true),
+                  child: const Text('解释当前内容'),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('book-ideas'),
+                  value: () => _ideaCompose(),
+                  child: const Tooltip(
+                    message: IdeaLabel.action,
+                    child: IdeaLabel(),
+                  ),
+                ),
+                if (_experience.autoEnabled && _textAi)
+                  PopupMenuItem(
+                    value: _toggleAutoReading,
+                    child: Text(_autoRunning ? '暂停自动伴读' : '继续自动伴读'),
+                  ),
+              ],
+            ),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          _chromeToggle(),
+          if (_experience.autoEnabled && _textAi)
+            IconButton(
+              constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+              padding: EdgeInsets.zero,
+              tooltip: _autoRunning ? '暂停自动伴读' : '继续自动伴读',
+              onPressed: _toggleAutoReading,
+              icon: Icon(
+                _autoRunning
+                    ? Icons.pause_circle_outline
+                    : Icons.play_circle_outline,
+                size: 23,
+              ),
+            ),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+              onPressed: _selectedExplanationAction,
+              child: Text(_ai.busy ? '停止生成' : '解释选文', maxLines: 1),
+            ),
           ),
-        ),
-      Expanded(
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            textStyle: const TextStyle(fontSize: 12),
+          const SizedBox(width: 4),
+          Expanded(
+            child: OutlinedButton(
+              key: const ValueKey('explain-visible'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+              onPressed: _ai.busy || !_textReady
+                  ? null
+                  : () => _explain(currentScreen: true),
+              child: const Text('解释当前内容', maxLines: 1),
+            ),
           ),
-          onPressed: _ai.busy
-              ? () {
-                  _pauseAuto();
-                  unawaited(_ai.stop());
-                }
-              : !_textReady
-              ? null
-              : () => _explain(),
-          child: Text(_ai.busy ? '停止生成' : '解释选文', maxLines: 1),
-        ),
-      ),
-      const SizedBox(width: 4),
-      Expanded(
-        child: OutlinedButton(
-          key: const ValueKey('explain-visible'),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            textStyle: const TextStyle(fontSize: 12),
+          SizedBox(
+            width: 64,
+            child: IdeaActionButton(
+              key: const ValueKey('book-ideas'),
+              onPressed: () => _ideaCompose(),
+            ),
           ),
-          onPressed: _ai.busy || !_textReady
-              ? null
-              : () => _explain(currentScreen: true),
-          child: const Text('解释当前内容', maxLines: 1),
-        ),
-      ),
-      SizedBox(
-        width: 57,
-        child: TextButton(
-          key: const ValueKey('book-ideas'),
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-          onPressed: () => _ideaCompose(),
-          child: const IdeaLabel(),
-        ),
-      ),
-    ],
+        ],
+      );
+    },
   );
+
+  VoidCallback? get _selectedExplanationAction {
+    if (_ai.busy) {
+      return () {
+        _pauseAuto();
+        unawaited(_ai.stop());
+      };
+    }
+    return _textReady ? () => _explain() : null;
+  }
+
+  void _toggleAutoReading() {
+    if (_autoRunning) {
+      _pauseAuto();
+    } else {
+      _autoTracker.resume();
+      setState(() => _autoRunning = true);
+      _updateAuto();
+    }
+  }
 }

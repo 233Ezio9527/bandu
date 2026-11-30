@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/comic_options.dart';
 
 Future<ComicReadingOptions?> showComicSettings(
@@ -21,7 +23,7 @@ class _SettingsState extends State<_Settings> {
   late ComicReadingOptions _value = widget.initial;
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('本书漫画设置'),
+    title: const Text('漫画阅读设置'),
     content: SizedBox(
       width: 420,
       child: SingleChildScrollView(
@@ -29,7 +31,7 @@ class _SettingsState extends State<_Settings> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('阅读方式'),
+            const PaperSectionTitle('阅读方式'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -49,7 +51,7 @@ class _SettingsState extends State<_Settings> {
               ],
             ),
             const SizedBox(height: 12),
-            const Text('单页／双页适配'),
+            const PaperSectionTitle('页面缩放'),
             Wrap(
               spacing: 8,
               children: [
@@ -62,6 +64,7 @@ class _SettingsState extends State<_Settings> {
                   ),
               ],
             ),
+            const PaperSectionTitle('翻页顺序'),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('反转图片顺序'),

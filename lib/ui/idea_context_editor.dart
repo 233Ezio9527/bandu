@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import 'paper_page.dart';
 import 'package:drift/drift.dart' show Variable;
 
 import '../ideas/attachment.dart';
@@ -198,7 +200,7 @@ class _IdeaContextEditorState extends State<IdeaContextEditor>
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
+          builder: (_) => PaperPage(
             appBar: AppBar(title: const Text('上下文出处')),
             body: ListView.builder(
               padding: const EdgeInsets.all(20),

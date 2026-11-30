@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/reader_store.dart';
 
 class RuleTemplateChoice {
@@ -133,7 +135,7 @@ class _RuleTemplatesPageState extends State<RuleTemplatesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     resizeToAvoidBottomInset: false,
     appBar: AppBar(title: Text(widget.kind == 'filters' ? '通用过滤模板' : '通用章节模板')),
     body: SafeArea(

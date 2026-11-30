@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import 'copy_text.dart';
 
 import '../ai/models.dart';
@@ -52,10 +54,17 @@ class ExplanationView extends StatelessWidget {
       children: [
         Text(
           '${explanationStatus(value.status)} · ${value.profile.model}',
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: Theme.of(context).colorScheme.primary),
         ),
-        Text(
-          '原文 [${value.source.start}, ${value.source.end}) · ${value.settings.intents.join('、')}',
+        Tooltip(
+          message: '原文位置 [${value.source.start}, ${value.source.end})',
+          child: Text(
+            value.settings.intents.isEmpty
+                ? '选文解读'
+                : value.settings.intents.join('、'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
         if (onSource != null && value.source.end > value.source.start)
           TextButton.icon(
@@ -68,7 +77,8 @@ class ExplanationView extends StatelessWidget {
         if (value.question.isNotEmpty)
           SelectableText(
             '${value.wholeBookChat ? '问题' : '追问'}：${value.question}',
-            style: const TextStyle(fontWeight: FontWeight.w600, height: 1.6),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontFamily: 'SimSun', height: 1.6),
           ),
         if (value.contextTruncated) const Text('较早对话未全部发送，本次使用最近的分支前文。'),
         if (value.recallSearched && value.recallSources.isEmpty)
@@ -121,37 +131,48 @@ class ExplanationView extends StatelessWidget {
             data: value.content,
             onIdea: onIdea,
           ),
-        if (onIdea != null && value.content.isNotEmpty)
-          TextButton(
-            onPressed: () => onIdea!(value.content),
-            child: const IdeaLabel(),
-          ),
-        if (value.content.isNotEmpty)
-          TextButton.icon(
-            onPressed: () => copyTextForUser(context, value.content),
-            icon: const Icon(Icons.copy, size: 16),
-            label: const Text('复制 Markdown'),
-          ),
+        const SizedBox(height: 8),
         if (value.error.isNotEmpty)
           Text(
             value.error,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         if (value.usage != null)
-          Text('接口报告 ${value.usage} token · 请求尝试 ${value.attempts} 次'),
+          Text(
+            '用量 ${value.usage} token · 请求 ${value.attempts} 次',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         if (value.usage == null && value.status != 'running')
-          const Text('接口未返回实际用量'),
-        if (onRegenerate != null)
-          TextButton(
-            onPressed: onRegenerate,
-            child: const Text('重新生成 · 保留此版本'),
-          ),
-        if (onDiscuss != null)
-          TextButton.icon(
-            onPressed: onDiscuss,
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
-            label: const Text('追问 / 继续讨论'),
-          ),
+          Text('接口未返回实际用量', style: Theme.of(context).textTheme.bodySmall),
+        Wrap(
+          spacing: 4,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (onIdea != null && value.content.isNotEmpty)
+              TextButton(
+                onPressed: () => onIdea!(value.content),
+                child: const IdeaLabel(),
+              ),
+            if (value.content.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => copyTextForUser(context, value.content),
+                icon: const Icon(Icons.copy, size: 16),
+                label: const Text('复制 Markdown'),
+              ),
+            if (onRegenerate != null)
+              TextButton(
+                onPressed: onRegenerate,
+                child: const Text('重新生成 · 保留此版本'),
+              ),
+            if (onDiscuss != null)
+              TextButton.icon(
+                onPressed: onDiscuss,
+                icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                label: const Text('追问 / 继续讨论'),
+              ),
+          ],
+        ),
       ],
     ),
   );
@@ -274,7 +295,7 @@ class _ExplanationHistoryPageState extends State<ExplanationHistoryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: Text(
         widget.topic == null

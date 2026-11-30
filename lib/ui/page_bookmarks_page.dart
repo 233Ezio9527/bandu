@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/page_bookmarks.dart';
 import 'reading_marks_page.dart';
 
@@ -137,7 +139,7 @@ class _PageBookmarksPageState extends State<PageBookmarksPage> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_mutating,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('本书页书签'),
         automaticallyImplyLeading: !_mutating,

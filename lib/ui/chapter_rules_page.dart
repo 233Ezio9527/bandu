@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/chapter_assistant.dart';
 import '../core/chapter_pattern.dart';
 import '../core/ingest_worker.dart' show ImportCancelled;
@@ -415,7 +417,7 @@ class _ChapterRulesPageState extends State<ChapterRulesPage>
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_applying,
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('本书章节规则'),
         actions: [

@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../analysis/controller.dart';
 import '../core/read_scope.dart';
 import '../core/text_blocks.dart';
@@ -141,7 +143,7 @@ class _AnalysisResultsPageState extends State<AnalysisResultsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('解析资料与历史版本'),
       actions: [

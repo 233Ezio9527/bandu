@@ -8,6 +8,7 @@ import '../ai/repository.dart';
 import '../ai/session.dart';
 import '../core/text_blocks.dart';
 import 'explanation_view.dart';
+import 'reader_stationery.dart';
 
 class BookChatPage extends StatefulWidget {
   const BookChatPage({
@@ -161,7 +162,7 @@ class _BookChatPageState extends State<BookChatPage> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
+            constraints: const BoxConstraints(maxWidth: 720),
             child: NotificationListener<UserScrollNotification>(
               onNotification: (notice) {
                 if (notice.depth == 0 &&
@@ -175,10 +176,10 @@ class _BookChatPageState extends State<BookChatPage> {
                 controller: _scroll,
                 padding: const EdgeInsets.all(20),
                 children: [
-                  const Text('围绕这本书聊人物、情节、设定或阅读感受。每次新问题创建独立话题，回答后可继续追问并保留分支。'),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '沿用本书防剧透与回顾设置，只检索允许范围内的少量原文和解析资料；未读全文不会因为打开聊天而变成已读。资料覆盖不足时 AI 应说明。',
+                  const ReadingSectionTitle('新话题'),
+                  Text(
+                    '按本书的防剧透和回顾设置查找原文。可以围绕回答继续追问。',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -187,15 +188,18 @@ class _BookChatPageState extends State<BookChatPage> {
                     maxLines: 6,
                     maxLength: 2000,
                     decoration: const InputDecoration(
-                      labelText: '想聊什么？',
-                      border: OutlineInputBorder(),
+                      labelText: '你的问题',
+                      alignLabelWithHint: true,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _sending || widget.session.busy ? null : _send,
-                    icon: const Icon(Icons.chat_bubble_outline),
-                    label: const Text('开始新话题'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.icon(
+                      onPressed: _sending || widget.session.busy ? null : _send,
+                      icon: const Icon(Icons.arrow_upward, size: 16),
+                      label: const Text('开始新话题'),
+                    ),
                   ),
                   if (_error != null)
                     Text(

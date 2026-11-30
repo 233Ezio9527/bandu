@@ -262,6 +262,8 @@ extension BookVersions on ReaderStore {
       'pdfAnchor',
       'comicAnchor',
       'epubVisualPosition',
+      'graphViewport',
+      'graphPageEnd',
     ]) {
       options.remove(key);
     }

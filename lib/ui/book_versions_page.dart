@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/reader_store.dart';
 import '../data/shelf_repository.dart';
 
@@ -80,7 +82,7 @@ class _BookVersionsPageState extends State<BookVersionsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('原文版本')),
     body: SafeArea(
       child: Column(

@@ -20,7 +20,7 @@ void main() {
       (tester) async {
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        var value = const ReaderExperience();
+        var value = const ReaderExperience(toolbarFloating: true);
         var saves = 0;
         var interacting = false;
         final toolbarKey = GlobalKey(),
@@ -63,7 +63,8 @@ void main() {
             expect(panel.bottom, lessThanOrEqualTo(reader.top));
           } else if (side == 'bottom' ||
               (side == 'auto' &&
-                  defaultTargetPlatform == TargetPlatform.android)) {
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      size.width < 600 && size.height >= 400))) {
             expect(reader.bottom, lessThanOrEqualTo(panel.top));
           } else if (side == 'left') {
             expect(panel.right, lessThanOrEqualTo(reader.left));

@@ -197,6 +197,20 @@ void main() {
       expect(value.autoEnabled, false);
       expect(value.panelExpanded, true);
       expect(value.toolbarCollapsed, false);
+      expect(value.toolbarFloating, false);
+      final legacy = ReaderExperience.decode(
+        jsonEncode({
+          'experience': {
+            'toolbarCollapsed': true,
+            'toolbarX': 0.12,
+            'toolbarY': 0.85,
+          },
+        }),
+      );
+      expect(legacy.toolbarFloating, false);
+      expect(legacy.toolbarCollapsed, true);
+      expect(legacy.toolbarX, .12);
+      expect(legacy.toolbarY, .85);
       expect(value.delaySeconds, 10);
       expect(value.newContent, 100);
       for (final invalid in [
@@ -226,6 +240,7 @@ void main() {
         newContent: 50,
         panelSide: 'left',
         panelFraction: .4,
+        toolbarFloating: true,
         toolbarX: .2,
         toolbarY: .1,
         chromeHidden: true,
@@ -256,6 +271,7 @@ void main() {
         expect((await copied.experience(book)).chromeHidden, true);
         expect((await copied.experience(book)).panelExpanded, false);
         expect((await copied.experience(book)).toolbarCollapsed, true);
+        expect((await copied.experience(book)).toolbarFloating, true);
         expect((await copied.experience(book)).autoEnabled, true);
         expect((await copied.reading(book)).font, 'serif');
         expect(

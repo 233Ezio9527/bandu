@@ -8,6 +8,8 @@ import '../ideas/summary_export.dart';
 
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/reader_store.dart';
 import '../core/draft_write_queue.dart';
 import '../ideas/repository.dart';
@@ -255,7 +257,7 @@ class _SummaryEditorPageState extends State<SummaryEditorPage>
     onPopInvokedWithResult: (didPop, result) {
       if (!didPop) unawaited(_leave());
     },
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(title: const Text('整理灵感总结')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

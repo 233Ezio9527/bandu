@@ -190,25 +190,31 @@ class _ReaderSurfaceState extends State<ReaderSurface> {
                 horizontal: MediaQuery.sizeOf(context).width < 600 ? 24 : 48,
                 vertical: 28,
               ),
-              child: SelectableText.rich(
-                _text(),
-                key: _textKey,
-                style: TextStyle(
-                  fontSize: widget.fontSize,
-                  height: 1.8,
-                  color: WindowAppearance.of(context)
-                      .foreground(const Color(0xff343c39)),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 792),
+                  child: SelectableText.rich(
+                    _text(),
+                    key: _textKey,
+                    style: TextStyle(
+                      fontSize: widget.fontSize,
+                      height: 1.8,
+                      color: WindowAppearance.of(context)
+                          .foreground(const Color(0xff343c39)),
+                    ),
+                    onSelectionChanged: (selection, cause) {
+                      if (selection.isValid && !selection.isCollapsed) {
+                        widget.onSelection(
+                          widget.window.select(
+                            selection.baseOffset,
+                            selection.extentOffset,
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 ),
-                onSelectionChanged: (selection, cause) {
-                  if (selection.isValid && !selection.isCollapsed) {
-                    widget.onSelection(
-                      widget.window.select(
-                        selection.baseOffset,
-                        selection.extentOffset,
-                      ),
-                    );
-                  }
-                },
               ),
             ),
           ),

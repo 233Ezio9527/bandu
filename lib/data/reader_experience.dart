@@ -11,6 +11,7 @@ class ReaderExperience {
     this.panelFraction = .27,
     this.panelExpanded = true,
     this.toolbarCollapsed = false,
+    this.toolbarFloating = false,
     this.toolbarX = 1,
     this.toolbarY = 1,
     this.chromeHidden = false,
@@ -22,7 +23,7 @@ class ReaderExperience {
   });
   final bool autoEnabled;
   final bool chromeHidden;
-  final bool panelExpanded, toolbarCollapsed;
+  final bool panelExpanded, toolbarCollapsed, toolbarFloating;
   final bool tapToTurn, swipeToTurn, volumePageTurns;
   final String readingMode, pageAnimation;
   final int delaySeconds, newContent;
@@ -36,6 +37,7 @@ class ReaderExperience {
     double? panelFraction,
     bool? panelExpanded,
     bool? toolbarCollapsed,
+    bool? toolbarFloating,
     double? toolbarX,
     double? toolbarY,
     bool? chromeHidden,
@@ -52,6 +54,7 @@ class ReaderExperience {
     panelFraction: panelFraction ?? this.panelFraction,
     panelExpanded: panelExpanded ?? this.panelExpanded,
     toolbarCollapsed: toolbarCollapsed ?? this.toolbarCollapsed,
+    toolbarFloating: toolbarFloating ?? this.toolbarFloating,
     toolbarX: toolbarX ?? this.toolbarX,
     toolbarY: toolbarY ?? this.toolbarY,
     chromeHidden: chromeHidden ?? this.chromeHidden,
@@ -89,6 +92,7 @@ class ReaderExperience {
     'panelFraction': panelFraction,
     'panelExpanded': panelExpanded,
     'toolbarCollapsed': toolbarCollapsed,
+    'toolbarFloating': toolbarFloating,
     'toolbarX': toolbarX,
     'toolbarY': toolbarY,
     'chromeHidden': chromeHidden,
@@ -108,6 +112,7 @@ class ReaderExperience {
       panelFraction: (j['panelFraction'] as num?)?.toDouble() ?? .27,
       panelExpanded: j['panelExpanded'] as bool? ?? true,
       toolbarCollapsed: j['toolbarCollapsed'] as bool? ?? false,
+      toolbarFloating: j['toolbarFloating'] as bool? ?? false,
       toolbarX: (j['toolbarX'] as num?)?.toDouble() ?? 1,
       toolbarY: (j['toolbarY'] as num?)?.toDouble() ?? 1,
       chromeHidden: j['chromeHidden'] as bool? ?? false,

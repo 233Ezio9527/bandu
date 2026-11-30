@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../data/reader_store.dart';
 
 class ReadingHistoryPage extends StatefulWidget {
@@ -86,7 +88,7 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('阅读历史'),
       actions: [
@@ -115,7 +117,7 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage> {
             ),
           const Padding(
             padding: EdgeInsets.all(12),
-            child: Text('记录访问过的位置。位置百分比代表进度坐标，不等于已读比例；回跳不会把途中章节标为已读。'),
+            child: Text('选择一条记录可回到当时的位置。跳过的章节仍按未读处理。'),
           ),
           if (_error != null)
             TextButton(
@@ -134,29 +136,53 @@ class _ReadingHistoryPageState extends State<ReadingHistoryPage> {
                       final fraction = row.units == 0
                           ? 0
                           : (row.position / row.units * 100).clamp(0, 100);
-                      final time =
-                          DateTime.tryParse(row.updated)
-                              ?.toLocal()
-                              .toString()
-                              .split('.')
-                              .first ??
-                          '时间未知';
-                      return ListTile(
-                        title: Text(
-                          row.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          ['comic', 'pdf'].contains(row.kind)
-                              ? '$time\n第 ${row.position + 1} / ${row.units} 页'
-                              : row.units == 0 && row.chapterOrdinal != null
-                              ? '$time\n图片章节 ${row.chapterOrdinal! + 1}'
-                              : '$time\n位置 ${fraction.toStringAsFixed(1)}%',
-                        ),
-                        isThreeLine: true,
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: _clearing ? null : () => widget.onOpen(row),
+                      final time = DateTime.tryParse(row.updated)?.toLocal();
+                      final previous = index == 0
+                          ? null
+                          : DateTime.tryParse(_items[index - 1].updated)
+                                ?.toLocal();
+                      final firstOnDay =
+                          index == 0 || !DateUtils.isSameDay(time, previous);
+                      final hour = time == null
+                          ? '—'
+                          : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (firstOnDay)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: PaperSectionTitle(
+                                time == null
+                                    ? '日期未知'
+                                    : '${time.year} 年 ${time.month} 月 ${time.day} 日',
+                              ),
+                            ),
+                          ListTile(
+                            leading: Text(
+                              hour,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            title: Text(
+                              row.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              ['comic', 'pdf'].contains(row.kind)
+                                  ? '第 ${row.position + 1} / ${row.units} 页'
+                                  : row.units == 0 && row.chapterOrdinal != null
+                                  ? '图片章节 ${row.chapterOrdinal! + 1}'
+                                  : '位置 ${fraction.toStringAsFixed(1)}%',
+                            ),
+
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _clearing ? null : () => widget.onOpen(row),
+                          ),
+                          const Divider(indent: 72, endIndent: 20),
+                        ],
                       );
                     },
                   ),

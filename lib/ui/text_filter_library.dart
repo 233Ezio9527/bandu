@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../core/text_filter_policy.dart';
 import '../data/filter_preview.dart';
 
@@ -440,7 +442,7 @@ class _TextFilterLibraryState extends State<TextFilterLibrary>
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving && !_rebuilding && !_dirty,
     onPopInvokedWithResult: (popped, result) => _back(popped),
-    child: Scaffold(
+    child: PaperPage(
       appBar: AppBar(
         title: const Text('本书过滤库'),
         actions: [

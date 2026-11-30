@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/quota_policy.dart';
 import '../ai/repository.dart';
 import '../ai/usage_quota.dart';
@@ -158,7 +160,7 @@ class _AiQuotaPageState extends State<AiQuotaPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('本书 AI 额度')),
     body: ListView(
       controller: _scroll,

@@ -23,7 +23,7 @@ class DesktopWindowFrame extends StatelessWidget {
         children: [
           if (controller != null && controller.customFrameEnabled)
             Material(
-              color: appearance.background(raw.scaffoldBackgroundColor),
+              color: appearance.background(raw.colorScheme.surfaceContainer),
               child: SizedBox(
                 height: 32,
                 child: Row(
@@ -53,7 +53,7 @@ class DesktopWindowFrame extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: appearance.foreground(
-                                    raw.colorScheme.onSurface,
+                                    raw.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),

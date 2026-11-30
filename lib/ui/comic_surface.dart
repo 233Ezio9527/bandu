@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../data/comic_options.dart';
 import '../data/reader_store.dart';
 import 'comic_images.dart';
+import 'reader_stationery.dart';
 
 /// Lazy slivers grow on both sides of the restored page. There is no book-sized
 /// image list, and database windows never become user-facing pagination.
@@ -326,10 +327,15 @@ class _ComicSurfaceState extends State<ComicSurface> {
           autofocus: true,
           child: Column(
             children: [
-              Expanded(child: content),
+              Expanded(
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  child: content,
+                ),
+              ),
               SizedBox(
                 height: 48,
-                child: Row(
+                child: ReaderFolio(
                   children: [
                     if (!scrolling)
                       IconButton(
@@ -337,7 +343,7 @@ class _ComicSurfaceState extends State<ComicSurface> {
                         onPressed: first == 0
                             ? null
                             : () => _turn(-1, spread: spread),
-                        icon: const Icon(Icons.skip_previous),
+                        icon: const Icon(Icons.chevron_left),
                       ),
                     Expanded(
                       child: TextButton(
@@ -352,7 +358,7 @@ class _ComicSurfaceState extends State<ComicSurface> {
                         onPressed: pages.last >= widget.book.units - 1
                             ? null
                             : () => _turn(1, spread: spread),
-                        icon: const Icon(Icons.skip_next),
+                        icon: const Icon(Icons.chevron_right),
                       ),
                   ],
                 ),

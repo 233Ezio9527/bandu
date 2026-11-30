@@ -131,7 +131,10 @@ class _ShelfShortcutSettingsDialogState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('切换书籍摆放姿态'),
+                Text(
+                  '切换书籍摆放姿态',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 8),
                 const Text('拖动书籍时按下快捷键，循环切换竖放、横放和斜放。'),
                 const SizedBox(height: 20),
@@ -141,7 +144,38 @@ class _ShelfShortcutSettingsDialogState
                     onPressed: _saving ? null : _startCapture,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(_capturing ? '请按字母键…' : '$_letter · 点击更改'),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              child: Text(
+                                _letter,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                          ),
+                          Text(_capturing ? '请按字母键…' : '更改按键'),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -150,8 +184,8 @@ class _ShelfShortcutSettingsDialogState
                   liveRegion: true,
                   child: Text(
                     _capturing
-                        ? '按 A–Z 单个字母录制；Esc 取消录制。'
-                        : '仅接受 A–Z 单个字母。此设置保存在当前设备。',
+                        ? '按一个字母键，或按 Esc 取消。'
+                        : '可选 A–Z 中的一个字母。快捷键保存在这台设备上。',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

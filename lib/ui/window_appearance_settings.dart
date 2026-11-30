@@ -87,7 +87,17 @@ class _WindowAppearanceDialogState extends State<_WindowAppearanceDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('$title：$percent%'),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            Text('$percent%', style: Theme.of(context).textTheme.labelLarge),
+          ],
+        ),
         StableSlider(
           child: Slider(
             key: ValueKey('window-$title'),
@@ -121,7 +131,7 @@ class _WindowAppearanceDialogState extends State<_WindowAppearanceDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('拖动滑块实时预览。0% 为不透明，100% 为完全透明。'),
+              const Text('拖动时可预览。数值越大，窗口越透明。'),
               const SizedBox(height: 20),
               slider(
                 '背景透明度',
@@ -143,11 +153,9 @@ class _WindowAppearanceDialogState extends State<_WindowAppearanceDialog> {
                   ),
                 ),
               ),
-              const Text(
-                '窗口边框和顶部标题栏随背景一起透明，文字独立调节，保存后下次启动沿用。封面图片、PDF 和漫画原页保持原样。',
-              ),
+              const Text('背景包括标题栏和边框。图片、PDF 与漫画原页保留原有显示。'),
               const SizedBox(height: 12),
-              const Text('本设置窗口保持清晰。窗口处于前台时，按 Ctrl + Alt + 0 可恢复默认并保存。'),
+              const Text('需要恢复时，在窗口前台按 Ctrl + Alt + 0 即可恢复并保存默认值。'),
               if (widget.controller.error != null)
                 Text(
                   widget.controller.error!,

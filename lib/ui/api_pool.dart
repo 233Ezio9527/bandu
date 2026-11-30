@@ -13,6 +13,7 @@ import '../ai/work_coordinator.dart';
 import '../ai/model_list.dart';
 import '../ai/pricing.dart';
 import 'model_picker_page.dart';
+import 'paper_page.dart';
 
 class ApiPoolPage extends StatefulWidget {
   const ApiPoolPage({
@@ -34,6 +35,7 @@ class ApiPoolPage extends StatefulWidget {
 
 class _ApiPoolPageState extends State<ApiPoolPage> {
   List<ApiProfile> _profiles = [];
+  bool _loading = true;
   String? _error;
   @override
   void initState() {
@@ -44,9 +46,18 @@ class _ApiPoolPageState extends State<ApiPoolPage> {
   Future<void> _refresh() async {
     try {
       final list = await widget.repository.profiles();
-      if (mounted) setState(() => _profiles = list);
+      if (!mounted) return;
+      setState(() {
+        _profiles = list;
+        _loading = false;
+        _error = null;
+      });
     } catch (_) {
-      if (mounted) setState(() => _error = 'API 池读取失败');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'API 池读取失败';
+      });
     }
   }
 
@@ -70,7 +81,7 @@ class _ApiPoolPageState extends State<ApiPoolPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('API 池')),
     body: Center(
       child: ConstrainedBox(
@@ -78,28 +89,44 @@ class _ApiPoolPageState extends State<ApiPoolPage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('接口配置在双端各自保存。密钥使用系统加密，书库数据库只保存接口信息。'),
-            const SizedBox(height: 12),
+            const PaperSectionTitle('模型接口'),
+            if (_loading) const LinearProgressIndicator(),
             if (_error != null) Text(_error!),
-            ..._profiles.map(
-              (p) => Card(
-                child: ListTile(
-                  title: Text('${p.name}${p.isDefault ? ' · 默认' : ''}'),
-                  subtitle: Text('${p.model}\n${p.baseUrl}'),
-                  isThreeLine: true,
-                  onTap: () => _edit(p),
-                  trailing: const Icon(Icons.edit_outlined),
+            if (_profiles.isEmpty && !_loading && _error == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('还没有接口。添加后即可在书里使用伴读。'),
+              ),
+            for (final profile in _profiles) ...[
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 4,
                 ),
+                title: Text(
+                  '${profile.name}${profile.isDefault ? ' · 默认' : ''}',
+                ),
+                subtitle: Text('${profile.model}\n${profile.baseUrl}'),
+                isThreeLine: true,
+                onTap: () => _edit(profile),
+                trailing: const Icon(Icons.edit_outlined, size: 18),
+              ),
+              const Divider(height: 1),
+            ],
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: _loading ? null : () => _edit(),
+                icon: const Icon(Icons.add),
+                label: const Text('新增接口'),
               ),
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => _edit(),
-              icon: const Icon(Icons.add),
-              label: const Text('新增接口'),
-            ),
             const SizedBox(height: 16),
-            const Text('DeepSeek 预设已填入官方地址，模型名可手动修改。修改接口只影响后续请求。'),
+            Text(
+              '密钥由本机系统加密保存。接口配置的更改从下次请求起生效。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
       ),
@@ -478,7 +505,7 @@ class _ProfileEditorState extends State<_ProfileEditor>
     ),
   );
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: Text(widget.profile == null ? '新增接口' : '编辑接口')),
     body: Center(
       child: ConstrainedBox(
@@ -486,6 +513,7 @@ class _ProfileEditorState extends State<_ProfileEditor>
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            const PaperSectionTitle('连接信息'),
             _field(_name, '显示名称', max: 100),
             _field(_url, 'API 地址 · HTTPS', max: 2000),
             _field(_model, '模型名称', max: 200, fieldKey: 'api-model'),
@@ -497,7 +525,7 @@ class _ProfileEditorState extends State<_ProfileEditor>
             ),
             const Padding(
               padding: EdgeInsets.only(bottom: 16),
-              child: Text('由当前接口提供可选模型；可筛选或继续手填。获取列表不发送书籍文本。'),
+              child: Text('可从接口获取模型，也可以手动填写。此操作只查询模型名称。'),
             ),
             _field(
               _key,
@@ -511,6 +539,7 @@ class _ProfileEditorState extends State<_ProfileEditor>
               onChanged: _busy ? null : (v) => setState(() => _default = v),
             ),
             ExpansionTile(
+              tilePadding: EdgeInsets.zero,
               title: const Text('请求设置'),
               children: [
                 _field(_timeout, '超时（秒）'),
@@ -525,12 +554,14 @@ class _ProfileEditorState extends State<_ProfileEditor>
                       ? null
                       : (value) => setState(() => _requestUsage = value),
                 ),
-                const Text('收到部分文字后失败会保留输出，等待手动重试。备用接口自动切换尚未开启。'),
+                const Text('如果生成途中断开，已收到的文字会保留。需要继续时可手动重试。'),
               ],
             ),
             const SizedBox(height: 12),
-            Text(_message),
+            if (_message.isNotEmpty)
+              Semantics(liveRegion: true, child: Text(_message)),
             ExpansionTile(
+              tilePadding: EdgeInsets.zero,
               title: const Text('单价与金额估算'),
               children: [
                 SwitchListTile(

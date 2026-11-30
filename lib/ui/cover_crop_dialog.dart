@@ -161,9 +161,7 @@ class _CoverCropDialogState extends State<CoverCropDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '拖动选框移动；拖动四角调整范围，保存为 ${widget.aspectRatioLabel} ${widget.imageLabel}。',
-            ),
+            Text('拖动选框或四角，调整 ${widget.aspectRatioLabel} 的裁剪范围。'),
             const SizedBox(height: 10),
             SizedBox(
               height: height,
@@ -214,7 +212,7 @@ class _CoverCropDialogState extends State<CoverCropDialog> {
             ),
             Row(
               children: [
-                const Text('放大裁剪'),
+                const Text('缩放'),
                 Expanded(
                   child: Slider(
                     key: const ValueKey('cover-crop-zoom'),
@@ -260,7 +258,7 @@ class _CropPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xff222725),
+      Paint()..color = const Color(0xff252e28),
     );
     canvas.drawImageRect(
       image,
@@ -308,7 +306,7 @@ class _CropPainter extends CustomPainter {
         8,
         Paint()
           ..style = PaintingStyle.stroke
-          ..color = const Color(0xff376756),
+          ..color = const Color(0xff315843),
       );
     }
   }

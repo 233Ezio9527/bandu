@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'window_appearance.dart';
+import 'reader_stationery.dart';
 
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -1045,8 +1045,9 @@ class PdfSurfaceState extends State<PdfSurface> {
                     ? 1
                     : _page + 1,
                 params: PdfViewerParams(
-                  backgroundColor: WindowAppearance.of(context)
-                      .background(Colors.grey),
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest,
                   keyHandlerParams: PdfViewerKeyHandlerParams(
                     focusNode: _keyboardFocus,
                   ),
@@ -1168,8 +1169,7 @@ class PdfSurfaceState extends State<PdfSurface> {
         ),
       ),
       if (_pages > 0)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        ReaderFolio(
           children: [
             if (_session.singlePage != null)
               IconButton(
@@ -1179,9 +1179,18 @@ class PdfSurfaceState extends State<PdfSurface> {
                     : () => unawaited(goToPage(_page - 1)),
                 icon: const Icon(Icons.chevron_left),
               ),
-            TextButton(
-              onPressed: _jumpDialog,
-              child: Text('第 ${_page + 1} / $_pages 页 · 跳转'),
+            Flexible(
+              child: Tooltip(
+                message: '跳转到指定页',
+                child: TextButton(
+                  onPressed: _jumpDialog,
+                  child: Text(
+                    '${_page + 1} / $_pages 页',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             ),
             if (_session.singlePage != null)
               IconButton(

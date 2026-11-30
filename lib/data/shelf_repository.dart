@@ -57,11 +57,13 @@ class ShelfRepository {
     this.store,
     this.root, {
     this.beforePurge,
+    this.discardGraphCache,
     Future<SourceFingerprint> Function(File)? verifyCleanupOriginal,
   }) : _verifyCleanupOriginal = verifyCleanupOriginal ?? fingerprintLocalFile;
   final ReaderStore store;
   final Directory root;
   final Future<void> Function()? beforePurge;
+  final Future<void> Function(int bookId)? discardGraphCache;
   final Future<SourceFingerprint> Function(File) _verifyCleanupOriginal;
   static const _current = '''NOT EXISTS(SELECT 1 FROM book_versions v
     JOIN book_families f ON f.id=v.family_id
@@ -436,12 +438,39 @@ class ShelfRepository {
     return EpubVisualPosition.decode(options['epubVisualPosition']);
   }
 
-  Future<void> saveEpubVisualPosition(int id, EpubVisualPosition? value) async {
+  Future<void> saveEpubVisualPosition(
+    int id,
+    EpubVisualPosition? value, {
+    ({int offset, int end})? viewport,
+  }) async {
     // An empty map clears an old anchor while preserving unrelated preferences.
     await _saveOptions(id, {
       'epubVisualPosition': value?.toJson() ?? <String, Object>{},
+      if (viewport != null)
+        'graphViewport': {'offset': viewport.offset, 'end': viewport.end},
     });
   }
+
+  // A saved viewport may extend past the reading bookmark at the top of
+  // the screen. Historical read ranges are intersected separately by GraphSource.
+  Future<int> graphReadCeiling(BookEntry book) => store.transaction(() async {
+    if (book.kind == 'pdf') {
+      final ordinal = await pdfPosition(book.id);
+      final page = await store.pdfPage(book.id, ordinal);
+      if (page == null) return 0;
+      final end = (await _pdfOptions(book.id))['graphPageEnd'];
+      return end is int ? end.clamp(page.start, page.end) : page.start;
+    }
+    if (book.kind != 'text') return 0;
+    final offset = (await store.readingState(book.id)).offset
+        .clamp(0, book.units);
+    final viewport = (await _pdfOptions(book.id))['graphViewport'];
+    if (viewport case {'offset': int saved, 'end': int end}
+        when saved == offset && end >= offset && end <= book.units) {
+      return end;
+    }
+    return offset;
+  });
 
   Future<int> pdfPosition(int id) async {
     return (await pdfAnchor(id)).page;
@@ -486,7 +515,11 @@ class ShelfRepository {
     await savePdfAnchor(id, PdfPosition(page));
   }
 
-  Future<void> savePdfAnchor(int id, PdfPosition value) async {
+  Future<void> savePdfAnchor(
+    int id,
+    PdfPosition value, {
+    int? visibleEnd,
+  }) async {
     final row = await store
         .customSelect(
           'SELECT d.pages FROM books b LEFT JOIN pdf_documents d ON d.book_id=b.id WHERE b.id=? AND b.kind=?',
@@ -500,6 +533,7 @@ class ShelfRepository {
     await _saveOptions(id, {
       'pdfPage': value.page,
       'pdfAnchor': value.toJson(),
+      'graphPageEnd': visibleEnd ?? -1,
     });
   }
 
@@ -769,6 +803,7 @@ class ShelfRepository {
   Future<void> _purgeSource(int id) async {
     final old = await byId(id);
     if (old == null || !old.trashed) throw StateError('只能永久删除回收站中的原文版本');
+    await discardGraphCache?.call(id);
     await store.transaction(() async {
       await store.clearRead(id);
       await store.customStatement(

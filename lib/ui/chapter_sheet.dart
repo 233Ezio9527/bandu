@@ -111,12 +111,15 @@ class _ChapterSheetState extends State<ChapterSheet> {
     child: Column(
       children: [
         ListTile(
-          title: const Text('章节目录'),
-          subtitle: Text(
-            _publisher
-                ? '保留书籍原有目录层级；未找到的书内位置会显示提示。'
-                : '按原文位置排列；“更多 → 手动编辑目录”可修改、拆分或合并章节。TXT／Markdown 另支持章节规则。',
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 6,
           ),
+          title: const Text(
+            '章节目录',
+            style: TextStyle(fontFamily: 'SimSun', fontSize: 24),
+          ),
+          leading: const Icon(Icons.format_list_bulleted_outlined),
           trailing: IconButton(
             tooltip: '关闭目录',
             onPressed: () => Navigator.pop(context),
@@ -210,13 +213,23 @@ class _ChapterSheetState extends State<ChapterSheet> {
               }
               final entry = _entries[i];
               return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 22),
+                leading: SizedBox(
+                  width: 40,
+                  child: Text(
+                    '${entry.ordinal + 1}'.padLeft(2, '0'),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
                 title: Text(
                   widget.hideUnreadTitles &&
                           !_visibleTitles.contains(entry.start)
                       ? '未读章节'
                       : entry.title,
                 ),
-                subtitle: Text('第 ${entry.ordinal + 1} 节'),
+                trailing: const Icon(Icons.chevron_right, size: 16),
                 onTap: () => Navigator.pop(context, entry),
               );
             },

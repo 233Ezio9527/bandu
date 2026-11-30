@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../core/text_blocks.dart';
 import '../data/source_matching.dart';
 
@@ -55,7 +57,7 @@ class _SourceMatchPageState extends State<SourceMatchPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('核对新版位置')),
     body: SafeArea(
       child: ListView(

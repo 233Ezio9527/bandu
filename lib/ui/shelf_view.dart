@@ -9,11 +9,13 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:path/path.dart' as p;
 
 import '../data/reader_store.dart';
+import '../graph/relationship_graph.dart';
 import '../data/shelf_repository.dart';
 import '../data/shelf_view_preferences.dart';
 import '../data/shelf_shortcut_preferences.dart';
 import '../data/shelf_layout.dart';
 import 'cover_image.dart';
+import 'book_binding.dart';
 import 'book_detail_dialog.dart';
 import 'physical_bookshelf.dart';
 import 'spine_image.dart';
@@ -26,6 +28,8 @@ class ShelfView extends StatefulWidget {
     required this.onOpen,
     required this.canMutate,
     this.onSample,
+    this.headerActions,
+    this.relationshipGraph,
     this.trash = false,
     this.onBusy,
     this.canContinueMutating,
@@ -35,6 +39,8 @@ class ShelfView extends StatefulWidget {
   final bool Function() canMutate;
   final Future<void> Function(int)? onSample;
   final bool trash;
+  final Widget? headerActions;
+  final RelationshipGraphController Function(BookEntry book)? relationshipGraph;
   final ValueChanged<bool>? onBusy;
   final bool Function()? canContinueMutating;
   @override
@@ -250,6 +256,7 @@ class ShelfViewState extends State<ShelfView> {
         shelfName: level?.name,
         seriesName: series?.name,
         pose: placement.pose,
+        relationshipGraph: widget.relationshipGraph,
       );
       if (read && mounted && !_changing) {
         await widget.onOpen(item.book);
@@ -771,68 +778,24 @@ class ShelfViewState extends State<ShelfView> {
     super.dispose();
   }
 
-  Widget _cover(
-    ShelfBook item, {
-    bool feedback = false,
-    bool compact = false,
-  }) => Container(
-    decoration: BoxDecoration(
-      color: Color(0xffdce6df + (item.book.id % 3) * 0x030200),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: item.cover.isEmpty
-        ? compact
-              ? const Center(child: Icon(Icons.menu_book_outlined, size: 26))
-              : Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          item.book.kind == 'pdf'
-                              ? Icons.picture_as_pdf_outlined
-                              : Icons.menu_book_outlined,
-                          size: 30,
-                          color: WindowAppearance.of(context)
-                              .foreground(const Color(0xff376756)),
-                        ),
-                        const SizedBox(height: 14),
-                        RichText(
-                          text: TextSpan(
-                            text: item.book.title,
-                            style: TextStyle(
-                              fontFamily: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.fontFamily,
-                              fontFamilyFallback: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.fontFamilyFallback,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w500,
-                              color: WindowAppearance.of(context)
-                                  .foreground(const Color(0xff263f34)),
-                            ),
-                          ),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-        : Image.file(
-            File(p.join(widget.repository.root.path, 'covers', item.cover)),
-            fit: BoxFit.cover,
-            cacheWidth: 256,
-            errorBuilder: (_, e, s) =>
-                const Center(child: Icon(Icons.broken_image_outlined)),
-          ),
-  );
+  Widget _cover(ShelfBook item, {bool compact = false}) {
+    Widget bound([Widget? artwork]) => BoundBookCover(
+      id: item.book.id,
+      title: item.book.title,
+      author: item.author,
+      artwork: artwork,
+    );
+    if (item.cover.isEmpty) return bound();
+    return Image.file(
+      File(p.join(widget.repository.root.path, 'covers', item.cover)),
+      fit: BoxFit.cover,
+      cacheWidth: compact ? 128 : 320,
+      frameBuilder: (context, image, frame, synchronous) =>
+          bound(synchronous || frame != null ? image : null),
+      errorBuilder: (_, _, _) => bound(),
+    );
+  }
+
   Widget _book(ShelfBook item) {
     final face = InkWell(
       onTap: _changing || widget.trash || item.book.state != 'ready'
@@ -853,7 +816,7 @@ class ShelfViewState extends State<ShelfView> {
             ),
           ),
           SizedBox(
-            height: 54,
+            height: MediaQuery.textScalerOf(context).scale(16) * 2 + 28,
             child: Row(
               children: [
                 Expanded(
@@ -863,6 +826,7 @@ class ShelfViewState extends State<ShelfView> {
                     children: [
                       Text(
                         item.book.title,
+                        style: Theme.of(context).textTheme.titleSmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -950,11 +914,7 @@ class ShelfViewState extends State<ShelfView> {
           feedback: Material(
             elevation: 8,
             borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 110,
-              height: 155,
-              child: _cover(item, feedback: true),
-            ),
+            child: SizedBox(width: 110, height: 155, child: _cover(item)),
           ),
           childWhenDragging: Opacity(opacity: .35, child: card),
           child: card,
@@ -966,12 +926,14 @@ class ShelfViewState extends State<ShelfView> {
   Widget _listBook(ShelfBook item) => GestureDetector(
     onSecondaryTapDown: (details) => _bookMenu(item, details.globalPosition),
     child: Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 1),
       child: Material(
         color: _selected.contains(item.book.id)
             ? Theme.of(context).colorScheme.primaryContainer
             : Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
+        shape: Border(
+          bottom: BorderSide(color: Theme.of(context).dividerColor),
+        ),
         child: InkWell(
           key: ValueKey('shelf-open-${item.book.id}'),
           onTap: _changing || widget.trash || item.book.state != 'ready'
@@ -979,7 +941,7 @@ class ShelfViewState extends State<ShelfView> {
               : () =>
                     _selecting ? _toggle(item.book.id) : _showBookDetails(item),
           child: Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
                 SizedBox(
@@ -1058,6 +1020,73 @@ class ShelfViewState extends State<ShelfView> {
     ),
   );
 
+  Widget _viewPicker() {
+    final active = _physical
+        ? 'cabinet'
+        : _list
+        ? 'list'
+        : 'cover';
+    final colors = Theme.of(context).colorScheme;
+    final alternateView = switch ((active, widget.trash)) {
+      ('cabinet', _) || ('list', true) => 'cover',
+      (_, true) => 'list',
+      _ => 'cabinet',
+    };
+    final views = [
+      if (!widget.trash) ('cabinet', '拟真书架', Icons.shelves),
+      ('cover', '封面平铺', Icons.grid_view_outlined),
+      ('list', '列表', Icons.view_list_outlined),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      padding: const EdgeInsets.all(2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (mode, label, icon) in views)
+            IconButton(
+              key: mode == alternateView
+                  ? const ValueKey('shelf-view-toggle')
+                  : ValueKey('shelf-view-$mode'),
+              tooltip: label,
+              isSelected: active == mode,
+              style: IconButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                backgroundColor: active == mode
+                    ? colors.secondaryContainer
+                    : Colors.transparent,
+                foregroundColor: active == mode
+                    ? colors.onSecondaryContainer
+                    : colors.onSurfaceVariant,
+                minimumSize: const Size(36, 34),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(icon, size: 18),
+              onPressed: _changing || !_preferencesReady
+                  ? null
+                  : () {
+                      setState(() {
+                        _realistic = mode == 'cabinet';
+                        _list = mode == 'list';
+                        if (_realistic) {
+                          _selecting = false;
+                          _selected.clear();
+                        }
+                      });
+                      _savePreferences();
+                    },
+            ),
+        ],
+      ),
+    );
+  }
+
   String _typeLabel(String type) => switch (type) {
     'comic' => '漫画',
     'report' => '报告',
@@ -1078,232 +1107,289 @@ class ShelfViewState extends State<ShelfView> {
         scrollCacheExtent: const ScrollCacheExtent.pixels(0),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 14),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.trash) ...[
-                    Text(
-                      '回收站',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: const ValueKey('shelf-search'),
-                          controller: _query,
-                          maxLength: 200,
-                          decoration: const InputDecoration(
-                            labelText: '查找书名或作者',
-                            counterText: '',
-                            isDense: true,
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final colors = Theme.of(context).colorScheme;
+                      final heading = Wrap(
+                        spacing: 14,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              widget.trash ? '回收站' : '我的书架',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    fontFamily: 'SimSun',
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 1.2,
+                                  ),
+                            ),
                           ),
-                          onSubmitted: (_) => refresh(reset: true),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 105,
-                        child: TextField(
-                          key: const ValueKey('shelf-tag'),
-                          controller: _tag,
-                          maxLength: 30,
-                          decoration: const InputDecoration(
-                            labelText: '精确标签',
-                            counterText: '',
-                            isDense: true,
+                          if (_preferencesReady && !_loading)
+                            Text(
+                              '共 ${_data.total} 本',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                        ],
+                      );
+                      final search = TextField(
+                        key: const ValueKey('shelf-search'),
+                        controller: _query,
+                        maxLength: 200,
+                        decoration: InputDecoration(
+                          hintText: '查找书名或作者',
+                          counterText: '',
+                          isDense: true,
+                          suffixIcon: IconButton(
+                            tooltip: '查找书籍',
+                            onPressed: () => refresh(reset: true),
+                            icon: const Icon(Icons.search, size: 20),
                           ),
-                          onSubmitted: (_) => refresh(reset: true),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: '查找书籍',
-                        onPressed: () => refresh(reset: true),
-                        icon: const Icon(Icons.search),
-                      ),
-                    ],
+                        onSubmitted: (_) => refresh(reset: true),
+                      );
+                      final actions = widget.headerActions;
+                      final largeText =
+                          MediaQuery.textScalerOf(context).scale(16) > 22;
+                      if (!largeText &&
+                          box.maxWidth >= (actions == null ? 600 : 900)) {
+                        return Row(
+                          children: [
+                            Expanded(child: heading),
+                            const SizedBox(width: 16),
+                            SizedBox(
+                              width: actions == null ? 290 : 225,
+                              child: search,
+                            ),
+                            if (actions != null) ...[
+                              const SizedBox(width: 16),
+                              actions,
+                            ],
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (actions == null)
+                            heading
+                          else
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [heading, actions],
+                            ),
+                          const SizedBox(height: 12),
+                          search,
+                        ],
+                      );
+                    },
                   ),
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 190,
-                        child: DropdownButton<String>(
-                          key: const ValueKey('shelf-group'),
-                          isExpanded: true,
-                          value: _group == null
-                              ? 'all'
-                              : _group!.isEmpty
-                              ? 'none'
-                              : 'group:$_group',
-                          menuMaxHeight: 350,
-                          items: [
-                            const DropdownMenuItem(
-                              value: 'all',
-                              child: Text('全部分组'),
-                            ),
-                            const DropdownMenuItem(
-                              value: 'none',
-                              child: Text('未分组'),
-                            ),
-                            for (final name in _groups)
-                              DropdownMenuItem(
-                                value: 'group:$name',
-                                child: Text(
-                                  name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            _group = v == 'all'
-                                ? null
-                                : v == 'none'
-                                ? ''
-                                : v!.substring(6);
-                            refresh(reset: true);
-                          },
-                        ),
-                      ),
-                      if (!widget.trash)
-                        TextButton(
-                          onPressed: _changing ? null : _manageGroups,
-                          child: const Text('管理分组'),
-                        ),
-                      if (widget.trash)
-                        TextButton(
-                          onPressed: _changing || _data.total == 0
-                              ? null
-                              : _emptyTrash,
-                          child: const Text('手动清空回收站'),
-                        ),
-                      Text('共 ${_data.total} 本'),
-                      SizedBox(
-                        width: 138,
-                        child: DropdownButton<String>(
-                          key: const ValueKey('shelf-type'),
-                          isExpanded: true,
-                          value: _contentType ?? 'all',
-                          items: const [
-                            DropdownMenuItem(value: 'all', child: Text('全部分类')),
-                            DropdownMenuItem(value: 'novel', child: Text('小说')),
-                            DropdownMenuItem(value: 'comic', child: Text('漫画')),
-                            DropdownMenuItem(
-                              value: 'report',
-                              child: Text('报告'),
-                            ),
-                          ],
-                          onChanged: _loading || _changing || !_preferencesReady
-                              ? null
-                              : (value) {
-                                  setState(
-                                    () => _contentType = value == 'all'
-                                        ? null
-                                        : value,
-                                  );
-                                  _savePreferences();
-                                  refresh(reset: true);
-                                },
-                        ),
-                      ),
-                      if (!_physical)
+                  DropdownButtonHideUnderline(
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 5,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
                         SizedBox(
-                          width: 138,
-                          child: DropdownButton<ShelfOrder>(
-                            key: const ValueKey('shelf-order'),
+                          width: 135,
+                          child: DropdownButton<String>(
+                            key: const ValueKey('shelf-group'),
                             isExpanded: true,
-                            value: _order,
+                            value: _group == null
+                                ? 'all'
+                                : _group!.isEmpty
+                                ? 'none'
+                                : 'group:$_group',
+                            menuMaxHeight: 350,
+                            items: [
+                              const DropdownMenuItem(
+                                value: 'all',
+                                child: Text('全部分组'),
+                              ),
+                              const DropdownMenuItem(
+                                value: 'none',
+                                child: Text('未分组'),
+                              ),
+                              for (final name in _groups)
+                                DropdownMenuItem(
+                                  value: 'group:$name',
+                                  child: Text(
+                                    name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              _group = v == 'all'
+                                  ? null
+                                  : v == 'none'
+                                  ? ''
+                                  : v!.substring(6);
+                              refresh(reset: true);
+                            },
+                          ),
+                        ),
+                        SizedBox(
+                          width: 108,
+                          child: DropdownButton<String>(
+                            key: const ValueKey('shelf-type'),
+                            isExpanded: true,
+                            value: _contentType ?? 'all',
                             items: const [
                               DropdownMenuItem(
-                                value: ShelfOrder.manual,
-                                child: Text('手动排序'),
+                                value: 'all',
+                                child: Text('全部分类'),
                               ),
                               DropdownMenuItem(
-                                value: ShelfOrder.title,
-                                child: Text('按书名排序'),
+                                value: 'novel',
+                                child: Text('小说'),
                               ),
                               DropdownMenuItem(
-                                value: ShelfOrder.recent,
-                                child: Text('最近阅读'),
+                                value: 'comic',
+                                child: Text('漫画'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'report',
+                                child: Text('报告'),
                               ),
                             ],
                             onChanged:
                                 _loading || _changing || !_preferencesReady
                                 ? null
                                 : (value) {
-                                    setState(() => _order = value!);
+                                    setState(
+                                      () => _contentType = value == 'all'
+                                          ? null
+                                          : value,
+                                    );
                                     _savePreferences();
                                     refresh(reset: true);
                                   },
                           ),
                         ),
-                      IconButton(
-                        key: const ValueKey('shelf-view-toggle'),
-                        tooltip: widget.trash
-                            ? (_list ? '切换为封面平铺' : '切换为列表')
-                            : (_physical ? '切换为封面平铺' : '切换为拟真书架'),
-                        onPressed: _changing || !_preferencesReady
-                            ? null
-                            : () {
-                                setState(() {
-                                  if (widget.trash) {
-                                    _list = !_list;
-                                  } else {
-                                    _realistic = !_physical;
-                                    _list = false;
-                                  }
-                                  _selecting = false;
-                                  _selected.clear();
-                                });
-                                _savePreferences();
-                              },
-                        icon: Icon(_physical ? Icons.grid_view : Icons.shelves),
-                      ),
-                      if (!_physical)
-                        IconButton(
-                          tooltip: _list ? '封面视图' : '列表视图',
-                          onPressed: _changing || !_preferencesReady
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _list = !_list;
-                                    _realistic = false;
-                                  });
-                                  _savePreferences();
-                                },
-                          icon: Icon(_list ? Icons.grid_view : Icons.view_list),
+                        if (!_physical)
+                          SizedBox(
+                            width: 108,
+                            child: DropdownButton<ShelfOrder>(
+                              key: const ValueKey('shelf-order'),
+                              isExpanded: true,
+                              value: _order,
+                              items: const [
+                                DropdownMenuItem(
+                                  value: ShelfOrder.manual,
+                                  child: Text('手动排序'),
+                                ),
+                                DropdownMenuItem(
+                                  value: ShelfOrder.title,
+                                  child: Text('按书名排序'),
+                                ),
+                                DropdownMenuItem(
+                                  value: ShelfOrder.recent,
+                                  child: Text('最近阅读'),
+                                ),
+                              ],
+                              onChanged:
+                                  _loading || _changing || !_preferencesReady
+                                  ? null
+                                  : (value) {
+                                      setState(() => _order = value!);
+                                      _savePreferences();
+                                      refresh(reset: true);
+                                    },
+                            ),
+                          ),
+                        SizedBox(
+                          width: 120,
+                          child: TextField(
+                            key: const ValueKey('shelf-tag'),
+                            controller: _tag,
+                            maxLength: 30,
+                            decoration: const InputDecoration(
+                              hintText: '精确标签',
+                              counterText: '',
+                              isDense: true,
+                              prefixIcon: Icon(Icons.tag, size: 15),
+                              prefixIconConstraints: BoxConstraints(
+                                minWidth: 30,
+                              ),
+                            ),
+                            onSubmitted: (_) => refresh(reset: true),
+                          ),
                         ),
-                      if (_physical)
-                        TextButton.icon(
-                          onPressed: _changing || !_layoutReady
-                              ? null
-                              : _addShelf,
-                          icon: const Icon(Icons.add),
-                          label: const Text('新增书架层'),
-                        ),
-                      if (!widget.trash)
-                        TextButton(
-                          key: const ValueKey('shelf-batch-mode'),
-                          onPressed: _changing
-                              ? null
-                              : () {
-                                  if (!_selecting && !widget.canMutate()) {
-                                    return;
-                                  }
-                                  setState(() {
-                                    _selecting = !_selecting;
-                                    if (!_selecting) _selected.clear();
-                                  });
-                                },
-                          child: Text(_selecting ? '结束多选' : '批量选择'),
-                        ),
-                    ],
+                        _viewPicker(),
+                        if (!widget.trash)
+                          PopupMenuButton<String>(
+                            enabled: !_changing,
+                            tooltip: '书架管理',
+                            onSelected: (value) {
+                              if (value == 'groups') _manageGroups();
+                              if (value == 'level') _addShelf();
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'groups',
+                                child: Text('管理分组'),
+                              ),
+                              if (_physical)
+                                PopupMenuItem(
+                                  value: 'level',
+                                  enabled: _layoutReady,
+                                  child: const Text('新增书架层'),
+                                ),
+                            ],
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('管理'),
+                                  Icon(Icons.expand_more, size: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (widget.trash)
+                          TextButton(
+                            onPressed: _changing || _data.total == 0
+                                ? null
+                                : _emptyTrash,
+                            child: const Text('手动清空回收站'),
+                          ),
+                        if (!widget.trash)
+                          TextButton(
+                            key: const ValueKey('shelf-batch-mode'),
+                            onPressed: _changing
+                                ? null
+                                : () {
+                                    if (!_selecting && !widget.canMutate()) {
+                                      return;
+                                    }
+                                    setState(() {
+                                      _selecting = !_selecting;
+                                      if (!_selecting) _selected.clear();
+                                    });
+                                  },
+                            child: Text(_selecting ? '结束多选' : '批量选择'),
+                          ),
+                      ],
+                    ),
                   ),
                   if (_selecting)
                     Wrap(
@@ -1342,7 +1428,17 @@ class ShelfViewState extends State<ShelfView> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 25),
                       child: Text(
-                        widget.trash ? '回收站是空的' : '没有符合条件的书籍，可导入一本书。',
+                        _query.text.isNotEmpty ||
+                                _tag.text.isNotEmpty ||
+                                _group != null ||
+                                _contentType != null
+                            ? '没有找到符合条件的书。'
+                            : widget.trash
+                            ? '回收站是空的'
+                            : '书架上还没有书。把文件拖到这里，或点击「导入书籍」。',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                 ],
@@ -1350,7 +1446,7 @@ class ShelfViewState extends State<ShelfView> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             sliver: SliverLayoutBuilder(
               builder: (context, constraints) => _physical
                   ? SliverToBoxAdapter(
@@ -1379,13 +1475,14 @@ class ShelfViewState extends State<ShelfView> {
                       ),
                     )
                   : SliverGrid(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: (constraints.crossAxisExtent / 155)
-                            .floor()
-                            .clamp(2, 8),
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 12,
-                        mainAxisExtent: 260,
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 182,
+                        mainAxisSpacing: 18,
+                        crossAxisSpacing: 18,
+                        mainAxisExtent:
+                            204 +
+                            MediaQuery.textScalerOf(context).scale(16) * 2 +
+                            28,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, i) => _book(_data.books[i]),
@@ -1425,36 +1522,37 @@ class ShelfViewState extends State<ShelfView> {
                         child: const Text('拖到这里，放在本页末尾'),
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 16,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      TextButton(
-                        onPressed: _page == 0 || _loading
-                            ? null
-                            : () {
-                                _page--;
-                                refresh();
-                                _scroll.jumpTo(0);
-                              },
-                        child: const Text('上一页'),
-                      ),
-                      Text(
-                        '${_page + 1} / ${(_data.total == 0 ? 1 : (_data.total + 23) ~/ 24)}',
-                      ),
-                      TextButton(
-                        onPressed: (_page + 1) * 24 >= _data.total || _loading
-                            ? null
-                            : () {
-                                _page++;
-                                refresh();
-                                _scroll.jumpTo(0);
-                              },
-                        child: const Text('下一页'),
-                      ),
-                    ],
-                  ),
+                  if (_data.total > 24) const SizedBox(height: 12),
+                  if (_data.total > 24)
+                    Wrap(
+                      spacing: 16,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: _page == 0 || _loading
+                              ? null
+                              : () {
+                                  _page--;
+                                  refresh();
+                                  _scroll.jumpTo(0);
+                                },
+                          child: const Text('上一页'),
+                        ),
+                        Text(
+                          '${_page + 1} / ${(_data.total == 0 ? 1 : (_data.total + 23) ~/ 24)}',
+                        ),
+                        TextButton(
+                          onPressed: (_page + 1) * 24 >= _data.total || _loading
+                              ? null
+                              : () {
+                                  _page++;
+                                  refresh();
+                                  _scroll.jumpTo(0);
+                                },
+                          child: const Text('下一页'),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -1730,96 +1828,127 @@ class _BookEditPageState extends State<BookEditPage> {
     canPop: !_saving,
     child: Scaffold(
       appBar: AppBar(title: const Text('编辑书籍')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Row(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
             children: [
-              if (_coverName.isNotEmpty) ...[
-                SizedBox(
-                  width: 64,
-                  height: 96,
-                  child: Image.file(
-                    File(
-                      p.join(widget.repository.root.path, 'covers', _coverName),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 76,
+                    height: 110,
+                    child: BoundBookCover(
+                      id: widget.initial.book.id,
+                      title: _title.text,
+                      author: _author.text,
+                      artwork: _coverName.isEmpty
+                          ? null
+                          : Image.file(
+                              File(
+                                p.join(
+                                  widget.repository.root.path,
+                                  'covers',
+                                  _coverName,
+                                ),
+                              ),
+                              fit: BoxFit.cover,
+                              cacheWidth: 152,
+                              errorBuilder: (_, _, _) => BoundBookCover(
+                                id: widget.initial.book.id,
+                                title: _title.text,
+                                author: _author.text,
+                              ),
+                            ),
                     ),
-                    fit: BoxFit.cover,
-                    cacheWidth: 128,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.broken_image_outlined),
                   ),
-                ),
-                const SizedBox(width: 16),
-              ],
-              Expanded(
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _changeImage,
-                      icon: const Icon(Icons.image_outlined),
-                      label: const Text('修改封面'),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _changeImage,
+                          icon: const Icon(Icons.image_outlined),
+                          label: const Text('修改封面'),
+                        ),
+                        if (widget.onChooseSpine != null)
+                          OutlinedButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _changeImage(spine: true),
+                            icon: const Icon(Icons.view_week_outlined),
+                            label: const Text('修改书脊封面'),
+                          ),
+                      ],
                     ),
-                    if (widget.onChooseSpine != null)
-                      OutlinedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () => _changeImage(spine: true),
-                        icon: const Icon(Icons.view_week_outlined),
-                        label: const Text('修改书脊封面'),
-                      ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              const Divider(height: 1),
+              const SizedBox(height: 20),
+              TextField(
+                key: const ValueKey('book-title'),
+                controller: _title,
+                maxLength: 200,
+                decoration: const InputDecoration(labelText: '书名'),
+              ),
+              TextField(
+                key: const ValueKey('book-author'),
+                controller: _author,
+                maxLength: 120,
+                decoration: const InputDecoration(labelText: '作者（可留空）'),
+              ),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('book-content-type'),
+                initialValue: _contentType,
+                decoration: const InputDecoration(labelText: '内容分类'),
+                items: const [
+                  DropdownMenuItem(value: 'novel', child: Text('小说')),
+                  DropdownMenuItem(value: 'comic', child: Text('漫画')),
+                  DropdownMenuItem(value: 'report', child: Text('报告')),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _contentType = value!),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('book-group'),
+                controller: _group,
+                maxLength: 30,
+                decoration: const InputDecoration(
+                  labelText: '分组',
+                  hintText: '未分组',
+                ),
+              ),
+              TextField(
+                key: const ValueKey('book-tags'),
+                controller: _tags,
+                maxLength: 380,
+                decoration: const InputDecoration(
+                  labelText: '标签',
+                  hintText: '多个标签用逗号分隔',
+                ),
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: const Text('保存书籍信息'),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          TextField(
-            key: const ValueKey('book-title'),
-            controller: _title,
-            maxLength: 200,
-            decoration: const InputDecoration(labelText: '书名'),
-          ),
-          TextField(
-            key: const ValueKey('book-author'),
-            controller: _author,
-            maxLength: 120,
-            decoration: const InputDecoration(labelText: '作者（可留空）'),
-          ),
-          DropdownButtonFormField<String>(
-            key: const ValueKey('book-content-type'),
-            initialValue: _contentType,
-            decoration: const InputDecoration(labelText: '内容分类'),
-            items: const [
-              DropdownMenuItem(value: 'novel', child: Text('小说')),
-              DropdownMenuItem(value: 'comic', child: Text('漫画')),
-              DropdownMenuItem(value: 'report', child: Text('报告')),
-            ],
-            onChanged: _saving
-                ? null
-                : (value) => setState(() => _contentType = value!),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('book-group'),
-            controller: _group,
-            maxLength: 30,
-            decoration: const InputDecoration(labelText: '分组（一本书一个分组，留空为未分组）'),
-          ),
-          TextField(
-            key: const ValueKey('book-tags'),
-            controller: _tags,
-            maxLength: 380,
-            decoration: const InputDecoration(labelText: '多个标签，用逗号分隔'),
-          ),
-          if (_error != null) Text(_error!),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: const Text('保存书籍信息'),
-          ),
-          const Text('只修改书架信息；原文、阅读位置和 AI 来源保持原有书籍身份。'),
-        ],
+        ),
       ),
     ),
   );
@@ -1923,29 +2052,40 @@ class _ShelfGroupsPageState extends State<ShelfGroupsPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          if (_error != null) Text(_error!),
-          Expanded(
-            child: ReorderableListView.builder(
-              itemCount: _groups.length,
-              onReorderItem: _reorder,
-              itemBuilder: (context, i) => ListTile(
-                key: ValueKey('shelf-group-${_groups[i]}'),
-                title: Text(_groups[i]),
-                onTap: _busy ? null : () => _edit(previous: _groups[i]),
-                trailing: IconButton(
-                  tooltip: '删除分组',
-                  onPressed: _busy
-                      ? null
-                      : () => _edit(previous: _groups[i], delete: true),
-                  icon: const Icon(Icons.delete_outline),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            children: [
+              if (_busy) const LinearProgressIndicator(),
+              if (_error != null) Text(_error!),
+              if (_groups.isEmpty && _error == null && !_busy)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('还没有分组。点击右上角的加号创建。'),
+                ),
+              Expanded(
+                child: ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 28, 12),
+                  itemCount: _groups.length,
+                  onReorderItem: _reorder,
+                  itemBuilder: (context, i) => ListTile(
+                    key: ValueKey('shelf-group-${_groups[i]}'),
+                    title: Text(_groups[i]),
+                    onTap: _busy ? null : () => _edit(previous: _groups[i]),
+                    trailing: IconButton(
+                      tooltip: '删除分组',
+                      onPressed: _busy
+                          ? null
+                          : () => _edit(previous: _groups[i], delete: true),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     ),
   );

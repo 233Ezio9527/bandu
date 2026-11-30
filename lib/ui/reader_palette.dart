@@ -34,14 +34,17 @@ class ReaderPalette {
     if (options.background == null || options.foreground == null) {
       return ReaderPalette(
         original,
-        const Color(0xffeaeee8),
-        const Color(0xfff4f3ed),
-        const Color(0xfff3f6f1),
-        const Color(0xffd4ddd5),
-        SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: original.scaffoldBackgroundColor,
-        ),
+        original.colorScheme.surfaceContainerLow,
+        original.scaffoldBackgroundColor,
+        original.colorScheme.surface,
+        original.dividerColor,
+        (original.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: original.scaffoldBackgroundColor,
+            ),
       );
     }
     final background = Color(options.background!),
@@ -55,6 +58,14 @@ class ReaderPalette {
         ).copyWith(
           surface: background,
           onSurface: foreground,
+          onSurfaceVariant: Color.lerp(foreground, background, .16),
+          surfaceContainerLowest: background,
+          surfaceContainerLow: Color.lerp(background, foreground, .035),
+          surfaceContainer: Color.lerp(background, foreground, .055),
+          surfaceContainerHigh: Color.lerp(background, foreground, .08),
+          surfaceContainerHighest: Color.lerp(background, foreground, .11),
+          outline: Color.lerp(background, foreground, .46),
+          outlineVariant: Color.lerp(background, foreground, .22),
           primary: primary,
           onPrimary: background,
           secondary: primary,
@@ -72,19 +83,45 @@ class ReaderPalette {
                   ? Brightness.light
                   : Brightness.dark,
             );
+    ShapeBorder? ruled(ShapeBorder? shape) => shape is OutlinedBorder
+        ? shape.copyWith(side: BorderSide(color: scheme.outlineVariant))
+        : shape;
     final theme = original.copyWith(
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
+      canvasColor: background,
+      primaryTextTheme: original.primaryTextTheme.apply(
+        bodyColor: foreground,
+        displayColor: foreground,
+      ),
       textTheme: original.textTheme.apply(
         bodyColor: foreground,
         displayColor: foreground,
       ),
       iconTheme: original.iconTheme.copyWith(color: foreground),
-      dividerColor: Color.lerp(background, foreground, .22),
+      dividerColor: scheme.outlineVariant,
+      dividerTheme: original.dividerTheme.copyWith(
+        color: scheme.outlineVariant,
+      ),
+      cardTheme: original.cardTheme.copyWith(
+        color: scheme.surfaceContainerLow,
+        shape: ruled(original.cardTheme.shape),
+      ),
+      dialogTheme: original.dialogTheme.copyWith(
+        backgroundColor: scheme.surface,
+      ),
+      popupMenuTheme: original.popupMenuTheme.copyWith(
+        color: scheme.surface,
+        shape: ruled(original.popupMenuTheme.shape),
+      ),
       appBarTheme: original.appBarTheme.copyWith(
         backgroundColor: background,
         foregroundColor: foreground,
+        shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        titleTextStyle: original.appBarTheme.titleTextStyle?.copyWith(
+          color: foreground,
+        ),
         systemOverlayStyle: system,
       ),
     );

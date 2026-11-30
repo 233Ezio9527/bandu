@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/model_list.dart';
 
 class ModelPickerPage extends StatefulWidget {
@@ -25,7 +27,7 @@ class _ModelPickerPageState extends State<ModelPickerPage> {
           (m) => '${m.id} ${m.name} ${m.owner}'.toLowerCase().contains(_filter),
         )
         .toList();
-    return Scaffold(
+    return PaperPage(
       appBar: AppBar(title: const Text('选择模型')),
       body: Column(
         children: [

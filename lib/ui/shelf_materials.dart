@@ -19,9 +19,9 @@ class ShelfNameplate extends StatelessWidget {
         end: Alignment.bottomCenter,
         colors: [
           for (final color in const [
-            Color(0xffd6bf86),
-            Color(0xffb89a60),
-            Color(0xffd1b77d),
+            Color(0xffc7b58c),
+            Color(0xffb1a079),
+            Color(0xffd1c4a3),
           ])
             WindowAppearance.of(context).background(color),
         ],
@@ -59,7 +59,9 @@ class ShelfNameplate extends StatelessWidget {
                   style: TextStyle(
                     color: WindowAppearance.of(context)
                         .foreground(const Color(0xff3a2c1c)),
-                    fontSize: 11,
+                    fontSize: 12,
+                    fontFamily: 'SimSun',
+                    letterSpacing: .8,
                     fontWeight: FontWeight.w600,
                     height: 1.1,
                   ),
@@ -126,12 +128,12 @@ class ShelfWoodPalette {
   final Color back, front, top, edge, highlight, grain, shadow;
 
   static const _oak = ShelfWoodPalette._(
-    back: Color(0xffc4ae8b),
-    front: Color(0xffb68d59),
-    top: Color(0xffd4b580),
-    edge: Color(0xff8c6943),
-    highlight: Color(0xfff2dfb9),
-    grain: Color(0xff725235),
+    back: Color(0xffdacdb6),
+    front: Color(0xffb69872),
+    top: Color(0xffd3b994),
+    edge: Color(0xff8d7051),
+    highlight: Color(0xfff4e6cf),
+    grain: Color(0xff795e44),
     shadow: Color(0x66382b1b),
   );
   static const _oakDark = ShelfWoodPalette._(
@@ -376,6 +378,22 @@ class _CabinetPainter extends CustomPainter {
         );
       }
     }
+
+    // A soft raking light spans the back boards, leaving the books in relief.
+    canvas.drawRect(
+      back,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            palette.highlight.withValues(alpha: .38),
+            palette.highlight.withValues(alpha: .025),
+            palette.edge.withValues(alpha: .13),
+          ],
+          stops: const [0, .57, 1],
+        ).createShader(back),
+    );
 
     // Side faces and their inner bevels give the back a physical recess.
     for (final left in [true, false]) {

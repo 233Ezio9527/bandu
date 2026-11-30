@@ -1206,16 +1206,24 @@ class EpubSurfaceState extends State<EpubSurface> {
     fontStyle: style.italic ? FontStyle.italic : FontStyle.normal,
     color: WindowAppearance.of(context).foreground(
       Color(
-        highlight && widget.options.foreground != null
-            ? 0xff343c39
-            : widget.options.foreground ?? style.color ?? 0xff343c39,
+        widget.options.foreground ??
+            (highlight ? 0xff343c39 : style.color) ??
+            0xff343c39,
       ),
     ),
     decoration: highlight || style.underline
         ? TextDecoration.underline
         : TextDecoration.none,
     backgroundColor: highlight
-        ? WindowAppearance.of(context).background(const Color(0xffffe6a1))
+        ? WindowAppearance.of(context).background(
+            widget.options.foreground == null
+                ? const Color(0xffffe6a1)
+                : Color.lerp(
+                    Color(widget.options.background!),
+                    Color(widget.options.foreground!),
+                    .14,
+                  )!,
+          )
         : null,
   );
 
@@ -1233,6 +1241,16 @@ class EpubSurfaceState extends State<EpubSurface> {
       ),
       child: SourceHighlights(
         textKey: piece.key,
+        fillColor: widget.options.background == null
+            ? null
+            : Color.lerp(
+                Color(widget.options.background!),
+                Color(widget.options.foreground!),
+                .14,
+              ),
+        lineColor: widget.options.foreground == null
+            ? null
+            : Color(widget.options.foreground!),
         sourceStart: piece.start,
         prefixLength: piece.prefix.length,
         ranges: _savedHighlightIndex
@@ -1285,9 +1303,15 @@ class EpubSurfaceState extends State<EpubSurface> {
 
   @override
   Widget build(BuildContext context) => widget.embedded
-      ? Padding(
-          padding: EdgeInsets.symmetric(horizontal: widget.options.margin),
-          child: _body(),
+      ? Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: widget.options.margin),
+              child: _body(),
+            ),
+          ),
         )
       : ReadingCanvas(
           options: widget.options,
@@ -1330,7 +1354,13 @@ class EpubSurfaceState extends State<EpubSurface> {
                                   : item,
                           ],
                         ),
-                    child: _body(),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 792),
+                        child: _body(),
+                      ),
+                    ),
                   ),
                 ),
               ),

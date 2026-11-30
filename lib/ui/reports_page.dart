@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
+
+import 'paper_page.dart';
+
 import 'package:path/path.dart' as p;
 
 import '../core/text_blocks.dart';
@@ -248,7 +251,7 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget build(BuildContext context) {
     final controller = widget.controller,
         locked = _working || controller.busy || controller.preparing;
-    return Scaffold(
+    return PaperPage(
       appBar: AppBar(
         title: const Text('深度拆书报告'),
         actions: [
@@ -267,9 +270,8 @@ class _ReportsPageState extends State<ReportsPage> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    const Text(
-                      '先在“本书小说解析”积累资料，再准备深度报告。准备只做本地检查；开始生成才请求 AI。严格防剧透沿用本书允许的阅读范围，跳章与未解析部分会留下资料缺口。',
-                    ),
+                    const PaperSectionTitle('报告方向'),
+                    const Text('选择要整理的主题。报告使用本书已解析的资料，遵循当前防剧透范围。'),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -300,7 +302,7 @@ class _ReportsPageState extends State<ReportsPage> {
                       maxLines: 5,
                       decoration: const InputDecoration(
                         labelText: '本次报告关注方向',
-                        helperText: '上方方向可多选；这里填写补充说明，不会覆盖所选方向。',
+                        hintText: '可补充希望讨论的人物、章节或问题',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -316,7 +318,7 @@ class _ReportsPageState extends State<ReportsPage> {
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: locked ? null : _prepare,
-                      child: const Text('准备报告（不请求 AI）'),
+                      child: const Text('在本地准备报告'),
                     ),
                     OutlinedButton(
                       key: const ValueKey('report-coverage-open'),
@@ -332,7 +334,7 @@ class _ReportsPageState extends State<ReportsPage> {
                                 ),
                               ),
                             ),
-                      child: const Text('查看解析资料缺口（本地检查）'),
+                      child: const Text('查看资料缺口'),
                     ),
                     if (controller.busy || controller.preparing) ...[
                       const LinearProgressIndicator(),
@@ -349,6 +351,7 @@ class _ReportsPageState extends State<ReportsPage> {
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
+                    if (_reports.isNotEmpty) const PaperSectionTitle('报告记录'),
                     for (final report in _reports)
                       Card(
                         child: Padding(
@@ -822,7 +825,7 @@ class _ReportResultsPageState extends State<ReportResultsPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: Text(
         widget.nodeId == null ? '报告内容与导出' : '分节 #${widget.nodeId} · 历史版本',

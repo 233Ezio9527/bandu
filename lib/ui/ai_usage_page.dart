@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/task_routes.dart';
 import '../ai/repository.dart';
 import '../data/reader_store.dart';
@@ -304,7 +306,7 @@ class _AiUsagePageState extends State<AiUsagePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(
       title: const Text('AI 用量'),
       actions: [

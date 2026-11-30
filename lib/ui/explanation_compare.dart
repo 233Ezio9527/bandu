@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'paper_page.dart';
+
 import '../ai/models.dart';
 import '../ai/task_routes.dart';
 import 'ai_markdown.dart';
@@ -90,7 +92,7 @@ class ExplanationComparison extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperPage(
     appBar: AppBar(title: const Text('解释版本对比')),
     body: LayoutBuilder(
       builder: (context, constraints) {
